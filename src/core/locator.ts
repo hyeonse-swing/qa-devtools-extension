@@ -1,0 +1,91 @@
+export interface FlowQaLocator {
+  by: 'testId' | 'role' | 'label' | 'text';
+  value: string;
+  name?: string;
+}
+
+export interface ElementSnapshot {
+  tagName: string;
+  testId?: string | null;
+  role?: string | null;
+  ariaLabel?: string | null;
+  labelText?: string | null;
+  text?: string | null;
+  placeholder?: string | null;
+  inputType?: string | null;
+  nameAttr?: string | null;
+  autocomplete?: string | null;
+}
+
+const SENSITIVE_NAME_RE = /(?:password|passwd|pwd|secret|token|cvv|cvc|card|credit|ssn|otp|pin|auth)/i;
+const SENSITIVE_AUTOCOMPLETE_RE = /(?:current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp)/i;
+
+const IMPLICIT_ROLES: Record<string, string> = {
+  button: 'button',
+  a: 'link',
+  input: 'textbox',
+  textarea: 'textbox',
+  select: 'combobox',
+};
+
+function clean(value: string | null | undefined, maxLen = 120): string {
+  if (!value) return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+export function isSensitiveInput(snapshot: ElementSnapshot): boolean {
+  const inputType = clean(snapshot.inputType).toLowerCase();
+  if (inputType === 'password') return true;
+  const ac = clean(snapshot.autocomplete).toLowerCase();
+  if (ac && SENSITIVE_AUTOCOMPLETE_RE.test(ac)) return true;
+  const nameAttr = clean(snapshot.nameAttr);
+  if (nameAttr && SENSITIVE_NAME_RE.test(nameAttr)) return true;
+  const label = clean(snapshot.labelText) || clean(snapshot.ariaLabel) || clean(snapshot.placeholder);
+  if (label && SENSITIVE_NAME_RE.test(label)) return true;
+  return false;
+}
+
+export function inferLocator(snapshot: ElementSnapshot): FlowQaLocator | null {
+  const testId = clean(snapshot.testId, 80);
+  if (testId) {
+    return { by: 'testId', value: testId };
+  }
+
+  const tag = clean(snapshot.tagName).toLowerCase();
+  const explicitRole = clean(snapshot.role).toLowerCase();
+  const inputType = clean(snapshot.inputType).toLowerCase();
+  const derivedRole =
+    explicitRole ||
+    (tag === 'input' && inputType === 'checkbox'
+      ? 'checkbox'
+      : tag === 'input' && inputType === 'radio'
+        ? 'radio'
+        : tag === 'input' && (inputType === 'submit' || inputType === 'button')
+          ? 'button'
+          : IMPLICIT_ROLES[tag] ?? '');
+
+  const accessibleName = clean(snapshot.ariaLabel) || clean(snapshot.labelText) || clean(snapshot.text);
+  if (derivedRole && accessibleName && (derivedRole === 'button' || derivedRole === 'link' || derivedRole === 'checkbox' || derivedRole === 'radio' || derivedRole === 'tab')) {
+    return { by: 'role', value: derivedRole, name: accessibleName };
+  }
+
+  const label = clean(snapshot.labelText) || clean(snapshot.ariaLabel) || clean(snapshot.placeholder);
+  if (label && (tag === 'input' || tag === 'textarea' || tag === 'select')) {
+    return { by: 'label', value: label };
+  }
+
+  const text = clean(snapshot.text);
+  if (text) {
+    return { by: 'text', value: text };
+  }
+
+  if (derivedRole && accessibleName) {
+    return { by: 'role', value: derivedRole, name: accessibleName };
+  }
+
+  return null;
+}
+
+export function sameLocator(a: FlowQaLocator, b: FlowQaLocator): boolean {
+  return a.by === b.by && a.value === b.value && (a.name ?? '') === (b.name ?? '');
+}

@@ -1,0 +1,43 @@
+{
+  "name": "qa-devtools-extension",
+  "version": "0.1.0",
+  "description": "Local-first Chrome/Arc/Edge MV3 DevTools extension: live Flow QA (flow-qa/suite-1) recorder and Browser Error Log (v1) error inspector with Hyeonse Design System tokens.",
+  "license": "MIT",
+  "author": "Hyeonse Im",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hyeonse-swing/qa-devtools-extension.git"
+  },
+  "homepage": "https://qa.hyeonse.dev",
+  "bugs": {
+    "url": "https://github.com/hyeonse-swing/qa-devtools-extension/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "devtools",
+    "manifest-v3",
+    "flow-qa",
+    "browser-error-log",
+    "error-to-test",
+    "qa",
+    "recorder"
+  ],
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test \"tests/*.test.mjs\"",
+    "check": "npm run typecheck && npm test",
+    "pack:zip": "npm run build && node scripts/pack-zip.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "axe-core": "^4.14.0",
+    "playwright": "^1.65.2",
+    "typescript": "5.9.3"
+  }
+}

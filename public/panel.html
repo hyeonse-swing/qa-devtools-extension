@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@ihyeon QA — Flow Recorder &amp; Error Inspector</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="qa-header">
+    <div class="qa-brand">
+      <h1>@ihyeon QA</h1>
+      <span class="qa-badge" id="privacy-badge">100% Local</span>
+    </div>
+    <div class="qa-header-actions">
+      <div class="qa-lang" role="group" aria-label="Language">
+        <button type="button" class="qa-btn" id="lang-en" aria-pressed="true">EN</button>
+        <button type="button" class="qa-btn" id="lang-ko" aria-pressed="false">한국어</button>
+      </div>
+      <button type="button" class="qa-btn" id="theme-toggle" aria-label="Toggle theme">Theme</button>
+    </div>
+  </header>
+
+  <nav class="qa-tabs" role="tablist" aria-label="QA DevTools views">
+    <button type="button" role="tab" id="tab-record" aria-selected="true" aria-controls="view-record" class="qa-tab">
+      Record Flow
+    </button>
+    <button type="button" role="tab" id="tab-errors" aria-selected="false" aria-controls="view-errors" class="qa-tab">
+      Errors (<span id="error-count">0</span>)
+    </button>
+  </nav>
+
+  <main class="qa-main">
+    <section id="view-record" role="tabpanel" aria-labelledby="tab-record" class="qa-view">
+      <div class="qa-toolbar">
+        <button type="button" class="qa-btn qa-btn--primary" id="btn-record">Start Recording</button>
+        <button type="button" class="qa-btn" id="btn-pick-assert">Pick Assertion</button>
+        <button type="button" class="qa-btn" id="btn-add-assert">+ Add Sample Assertion</button>
+        <button type="button" class="qa-btn" id="btn-clear-steps">Clear</button>
+      </div>
+
+      <div class="qa-meta-row">
+        <label class="qa-field">
+          <span id="lbl-suite-id">Suite ID</span>
+          <input id="input-suite-id" type="text" value="recorded-flow" class="qa-input">
+        </label>
+        <label class="qa-field">
+          <span id="lbl-case-title">Case Title</span>
+          <input id="input-case-title" type="text" value="Recorded scenario" class="qa-input">
+        </label>
+      </div>
+
+      <p id="assert-warning" class="qa-notice" role="status" hidden></p>
+
+      <div class="qa-split">
+        <div class="qa-pane">
+          <h2 id="heading-steps">Recorded Steps</h2>
+          <ol id="steps-list" class="qa-list"></ol>
+        </div>
+        <div class="qa-pane">
+          <div class="qa-pane-head">
+            <h2 id="heading-suite-json">flow-qa/suite-1 JSON</h2>
+            <div class="qa-actions">
+              <button type="button" class="qa-btn" id="btn-copy-suite">Copy JSON</button>
+              <button type="button" class="qa-btn" id="btn-download-suite">Download</button>
+            </div>
+          </div>
+          <pre id="suite-preview" class="qa-code" tabindex="0" aria-label="flow-qa suite JSON preview"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-errors" role="tabpanel" aria-labelledby="tab-errors" class="qa-view" hidden>
+      <div class="qa-toolbar">
+        <button type="button" class="qa-btn qa-btn--primary" id="btn-watch-errors">Watch Errors</button>
+        <button type="button" class="qa-btn" id="btn-clear-errors">Clear</button>
+        <button type="button" class="qa-btn" id="btn-copy-errors">Copy errors.json</button>
+        <button type="button" class="qa-btn" id="btn-download-errors">Download</button>
+      </div>
+
+      <div class="qa-meta-row">
+        <label class="qa-field">
+          <span id="lbl-project">Project Name</span>
+          <input id="input-project" type="text" value="devtools-capture" class="qa-input">
+        </label>
+      </div>
+
+      <ul id="errors-list" class="qa-list"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="extension/panel.js"></script>
+</body>
+</html>
