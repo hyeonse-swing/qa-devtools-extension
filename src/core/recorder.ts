@@ -40,7 +40,7 @@ function normalizePath(raw: string): string {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     try {
       const parsed = new URL(trimmed);
-      return `${parsed.pathname || '/'}${parsed.search}`;
+      return `${parsed.pathname || '/'}${parsed.search}${parsed.hash}`;
     } catch {
       return '/';
     }

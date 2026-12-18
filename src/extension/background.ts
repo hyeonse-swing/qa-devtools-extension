@@ -21,6 +21,11 @@ chrome.runtime.onConnect.addListener((port: any) => {
         target: { tabId },
         files: ['extension/content-recorder.js'],
       });
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'MAIN',
+        files: ['extension/page-route-tap.js'],
+      });
       chrome.tabs.sendMessage(tabId, { type: 'qa:recorder-start' }).catch(() => {});
     } else if (msg.type === 'stop-recording') {
       chrome.tabs.sendMessage(tabId, { type: 'qa:recorder-stop' }).catch(() => {});

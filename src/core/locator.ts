@@ -1,5 +1,5 @@
 export interface FlowQaLocator {
-  by: 'testId' | 'role' | 'label' | 'text';
+  by: 'testId' | 'role' | 'label' | 'text' | 'css';
   value: string;
   name?: string;
 }
@@ -15,6 +15,7 @@ export interface ElementSnapshot {
   inputType?: string | null;
   nameAttr?: string | null;
   autocomplete?: string | null;
+  cssSelector?: string | null;
 }
 
 const SENSITIVE_NAME_RE = /(?:password|passwd|pwd|secret|token|cvv|cvc|card|credit|ssn|otp|pin|auth)/i;
@@ -65,7 +66,18 @@ export function inferLocator(snapshot: ElementSnapshot): FlowQaLocator | null {
           : IMPLICIT_ROLES[tag] ?? '');
 
   const accessibleName = clean(snapshot.ariaLabel) || clean(snapshot.labelText) || clean(snapshot.text);
-  if (derivedRole && accessibleName && (derivedRole === 'button' || derivedRole === 'link' || derivedRole === 'checkbox' || derivedRole === 'radio' || derivedRole === 'tab')) {
+  if (
+    derivedRole &&
+    accessibleName &&
+    (derivedRole === 'button' ||
+      derivedRole === 'link' ||
+      derivedRole === 'checkbox' ||
+      derivedRole === 'radio' ||
+      derivedRole === 'tab' ||
+      derivedRole === 'menuitem' ||
+      derivedRole === 'switch' ||
+      derivedRole === 'option')
+  ) {
     return { by: 'role', value: derivedRole, name: accessibleName };
   }
 
@@ -81,6 +93,11 @@ export function inferLocator(snapshot: ElementSnapshot): FlowQaLocator | null {
 
   if (derivedRole && accessibleName) {
     return { by: 'role', value: derivedRole, name: accessibleName };
+  }
+
+  const cssSelector = clean(snapshot.cssSelector, 240);
+  if (cssSelector) {
+    return { by: 'css', value: cssSelector };
   }
 
   return null;

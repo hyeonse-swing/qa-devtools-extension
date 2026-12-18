@@ -83,7 +83,7 @@ export function normalizeCapturedError(
     project: options.project.trim() || 'devtools-capture',
     environment: options.environment?.trim() || 'local',
     release: options.release?.trim() || '0.0.0-devtools',
-    sdkVersion: '0.1.0-devtools',
+    sdkVersion: '0.1.1-devtools',
     occurredAt: raw.occurredAt ?? new Date().toISOString(),
     viewId: options.viewId?.trim() || 'devtools-view-1',
     sequence: raw.sequence ?? captureSequence,

@@ -109,6 +109,9 @@ function pushRawEvent(event: RawRecordedEvent) {
   if (next.length === 0) return;
   const candidate = next[0];
   const prev = steps[steps.length - 1];
+  if (candidate.type === 'open' && prev && prev.type === 'open' && prev.path === candidate.path) {
+    return;
+  }
   if (
     candidate.type === 'fill' &&
     prev &&

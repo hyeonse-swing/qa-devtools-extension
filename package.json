@@ -1,6 +1,6 @@
 {
   "name": "qa-devtools-extension",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local-first Chrome/Arc/Edge MV3 DevTools extension: live Flow QA (flow-qa/suite-1) recorder and Browser Error Log (v1) error inspector with Hyeonse Design System tokens.",
   "license": "MIT",
   "author": "Hyeonse Im",

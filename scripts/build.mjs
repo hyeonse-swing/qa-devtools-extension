@@ -26,6 +26,7 @@ execFileSync(
     join(root, 'src', 'core', 'index.ts'),
     join(root, 'src', 'extension', 'background.ts'),
     join(root, 'src', 'extension', 'content-recorder.ts'),
+    join(root, 'src', 'extension', 'page-route-tap.ts'),
     join(root, 'src', 'extension', 'page-error-tap.ts'),
     join(root, 'src', 'extension', 'devtools.ts'),
     join(root, 'src', 'extension', 'panel.ts'),

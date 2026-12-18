@@ -44,3 +44,58 @@ jobs:
         with:
           name: qa-devtools-extension-mv3-zip
           path: qa-devtools-extension-v*.zip
+
+  github_release:
+    name: Publish GitHub Release
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+          cache: npm
+      - name: Read extension version
+        id: meta
+        run: |
+          VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
+          MANIFEST_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('public/manifest.json', 'utf8')).version")
+          if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "Version mismatch: package.json=$VERSION vs public/manifest.json=$MANIFEST_VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check existing GitHub Release
+        id: check_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${{ steps.meta.outputs.tag }} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies and pack MV3 archive
+        if: steps.check_release.outputs.exists == 'false'
+        run: |
+          npm ci
+          npm run pack:zip
+          ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
+          sha256sum "$ZIP" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create GitHub Release
+        if: steps.check_release.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
+          gh release create "$TAG" "$ZIP" SHA256SUMS \
+            --target "${{ github.sha }}" \
+            --title "@ihyeon QA DevTools Extension $TAG" \
+            --generate-notes

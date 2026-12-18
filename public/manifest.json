@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "@ihyeon QA DevTools — Flow Recorder & Error Inspector",
   "short_name": "@ihyeon QA",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Record local web flows as flow-qa/suite-1 JSON and capture page errors as browser-error-log/v1 JSON directly inside Chrome DevTools. 100% local, zero cloud upload.",
   "permissions": [
     "activeTab",

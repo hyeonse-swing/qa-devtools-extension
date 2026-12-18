@@ -1,0 +1,178 @@
+# Chrome Web Store Submission Pack (`v0.1.1`)
+
+Ready-to-submit listing copy, policy disclosures, permission justifications, asset specifications, and launch verification checklist for **`@ihyeon QA DevTools — Flow Recorder & Error Inspector`**.
+
+---
+
+## 1. Store Listing Metadata
+
+| Field | Value |
+| --- | --- |
+| **Extension Name (EN)** | `@ihyeon QA DevTools — Flow Recorder & Error Inspector` |
+| **Extension Name (KO)** | `@ihyeon QA DevTools — 플로우 녹화 & 오류 인스펙터` |
+| **Short Name** | `@ihyeon QA` |
+| **Version** | `0.1.1` (`Manifest V3`) |
+| **Primary Category** | `Developer Tools` |
+| **Languages** | `English`, `한국어 (Korean)` |
+| **Official Homepage** | `https://qa.hyeonse.dev` |
+| **Source Repository** | `https://github.com/hyeonse-swing/qa-devtools-extension` |
+| **Support / Issues URL** | `https://github.com/hyeonse-swing/qa-devtools-extension/issues` |
+| **Security & Privacy Policy** | `https://github.com/hyeonse-swing/qa-devtools-extension/blob/main/SECURITY.md` |
+
+---
+
+## 2. Short Descriptions (<= 132 characters)
+
+### English (122 chars)
+
+```text
+Record Shadow DOM & SPA flows as flow-qa/suite-1 JSON and capture page errors as browser-error-log/v1 locally in DevTools.
+```
+
+### 한국어 (99 chars)
+
+```text
+Shadow DOM·SPA 플로우를 flow-qa/suite-1 JSON으로 녹화하고 페이지 오류를 browser-error-log/v1로 로컬 내보내기하는 DevTools 확장
+```
+
+---
+
+## 3. Detailed Descriptions
+
+### English
+
+```text
+@ihyeon QA DevTools is a 100% local Manifest V3 DevTools panel that turns real browser sessions into structured, reproducible QA artifacts — with zero cloud upload and minimal permissions.
+
+KEY FEATURES
+
+1. Flow Recorder (flow-qa/suite-1 JSON)
+- Record clicks, text inputs, route transitions, and explicit element assertions (assertVisible / assertText) directly from Chrome DevTools.
+- Open Shadow DOM support via event.composedPath() resolves the deepest interactive element across nested shadow roots and prioritizes resilient locators (testId > role+name > label > text > css).
+- Dynamic SPA routing support captures history.pushState, history.replaceState, popstate, and hashchange transitions with automatic deduplication of identical consecutive routes.
+- Consecutive typing events into the same field are automatically merged, and sensitive inputs (password, OTP, credit-card, token/secret fields) are automatically masked to ***REDACTED***.
+- Export schema-valid flow-qa/suite-1 JSON ready for @ihyeon/flow-qa and @ihyeon/qa-mcp.
+
+2. Browser Error Inspector (browser-error-log/v1 JSON)
+- Capture uncaught JavaScript errors, unhandled promise rejections, console.error calls, and fetch 4xx/5xx network failures strictly while error watching is active.
+- Automatically strips URL query strings, request bodies, headers, and cookies to avoid accidental token or PII leakage.
+- Export browser-error-log/v1 JSON and one-click { project, eventId } references for @ihyeon/error-to-test and qa.hyeonse.dev.
+
+3. Privacy-First, Minimal Permissions & Accessible UI
+- Uses only activeTab, scripting, and storage — no <all_urls>, no host_permissions, and no always-on content scripts.
+- Runs 100% locally in browser memory; nothing is transmitted to external servers.
+- Bilingual EN / KO interface with light & dark themes verified with axe-core (WCAG 2.0 A/AA, 0 violations).
+
+HOW TO USE
+1. Open Chrome DevTools (F12 or Cmd+Opt+I).
+2. Switch to the "@ihyeon QA" panel tab.
+3. Click "Start Recording" or "Watch Errors" on the inspected tab, then copy or download the JSON output.
+```
+
+### 한국어
+
+```text
+@ihyeon QA DevTools는 외부 서버 전송 없이 브라우저 내부에서만 동작하는 100% 로컬 Manifest V3 DevTools 확장 프로그램입니다. 실제 브라우저 세션을 재현 가능한 QA 산출물 JSON으로 바로 내보낼 수 있습니다.
+
+핵심 기능
+
+1. 플로우 녹화 (flow-qa/suite-1 JSON)
+- Chrome DevTools 패널에서 클릭, 입력, 라우트 이동, 요소 Assertion(assertVisible / assertText)을 실시간으로 녹화합니다.
+- event.composedPath() 기반 Open Shadow DOM 지원으로 중첩된 Shadow Root 내부의 실제 상호작용 요소를 정확히 찾고, 안정적인 로케이터 우선순위(testId > role+name > label > text > css)를 생성합니다.
+- history.pushState, history.replaceState, popstate, hashchange를 추적해 동적 SPA 라우트 이동을 중복 없이 깔끔한 open 단계로 기록합니다.
+- 동일 입력 필드의 연속 타이핑을 자동 병합하며, 비밀번호·OTP·카드번호·토큰 등 민감 필드는 자동으로 ***REDACTED***로 마스킹합니다.
+- @ihyeon/flow-qa 및 @ihyeon/qa-mcp에서 바로 실행할 수 있는 flow-qa/suite-1 JSON으로 복사/다운로드합니다.
+
+2. 오류 인스펙터 (browser-error-log/v1 JSON)
+- 사용자가 감시를 켠 동안에만 미처리 JavaScript 예외, unhandledrejection, console.error, fetch 4xx/5xx 실패를 수집합니다.
+- URL 쿼리스트링, 요청 본문, 헤더, 쿠키를 기본 제외하여 토큰이나 민감 정보 유출을 방지합니다.
+- @ihyeon/error-to-test 및 qa.hyeonse.dev에서 바로 분석할 수 있는 browser-error-log/v1 JSON과 { project, eventId } 참조를 원클릭으로 복사/다운로드합니다.
+
+3. 최소 권한 · 100% 로컬 처리 · 접근성 검증
+- <all_urls>나 상시 주입 content script 없이 activeTab, scripting, storage 권한만 사용합니다.
+- 모든 데이터는 브라우저 메모리에만 머무르며 외부 서버로 전송되지 않습니다.
+- 한국어/영어 전환과 라이트/다크 테마를 지원하며 axe-core WCAG 2.0 A/AA 위반 0건을 검증했습니다.
+
+사용 방법
+1. Chrome DevTools(F12 또는 Cmd+Opt+I)를 엽니다.
+2. "@ihyeon QA" 탭을 선택합니다.
+3. 검사 중인 탭에서 "녹화 시작" 또는 "오류 감시 시작"을 누른 뒤 결과 JSON을 복사하거나 다운로드합니다.
+```
+
+---
+
+## 4. Single-Purpose Statement
+
+### English
+
+> Provide a local-only Chrome DevTools panel for web developers and QA engineers to record user interaction flows as `flow-qa/suite-1` JSON and inspect runtime page errors as `browser-error-log/v1` JSON on the currently inspected tab.
+
+### 한국어
+
+> 웹 개발자와 QA 엔지니어가 현재 검사 중인 탭의 사용자 상호작용 플로우를 `flow-qa/suite-1` JSON으로 녹화하고 런타임 페이지 오류를 `browser-error-log/v1` JSON으로 점검·내보내기할 수 있는 로컬 전용 Chrome DevTools 패널을 제공합니다.
+
+---
+
+## 5. Per-Permission Justification (`public/manifest.json`)
+
+`public/manifest.json` declares **only three permissions** (`activeTab`, `scripting`, `storage`), **no `host_permissions`**, and **no static `content_scripts`**:
+
+| Permission | Declared in `manifest.json` | Justification for Chrome Web Store Review |
+| --- | --- | --- |
+| `activeTab` | Yes | Grants temporary, user-initiated access strictly to the currently inspected tab only after the user explicitly clicks **Start Recording** or **Watch Errors** in the DevTools panel. Eliminates any need for `<all_urls>` or broad `host_permissions`. |
+| `scripting` | Yes | Used exclusively with `chrome.scripting.executeScript` to inject bundled, local-only scripts (`extension/content-recorder.js`, `extension/page-route-tap.js`, and `extension/page-error-tap.js`) on demand into the active inspected tab when recording or error capture is started. Never executes remote code or `eval`. |
+| `storage` | Yes | Reserved for persisting local UI preferences (panel language `EN`/`KO`, light/dark theme, and default suite/project metadata) inside Chrome's local extension storage (`chrome.storage.local`). Never transmits stored values off-device. |
+| `host_permissions` | **None** | Intentionally omitted to follow least-privilege MV3 design. |
+| `content_scripts` | **None** | Intentionally omitted; zero code runs on web pages until the user explicitly starts recording or error watching from DevTools. |
+| **Remote Code** | **None** | 100% of JavaScript, HTML, and CSS is compiled and bundled locally inside the uploaded `.zip` package. |
+
+---
+
+## 6. Privacy & Zero-Telemetry Declaration
+
+Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
+
+- **Does this extension collect or transmit user data?** **No.** All recorded user interactions and captured page errors remain strictly in local browser memory until the user explicitly copies or downloads the JSON file to their own machine.
+- **Zero telemetry / analytics / network calls:** The extension makes zero outbound HTTP/WebSocket requests, loads zero third-party analytics SDKs, and has zero backend servers.
+- **Built-in data minimization & redaction:**
+  - Inputs with `type="password"`, sensitive `autocomplete` hints (`current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc`, `cc-exp`), or secret-like names/labels (`password`, `token`, `secret`, `cvv`, `card`, `otp`, `pin`, `auth`, `ssn`) are replaced locally with `***REDACTED***`.
+  - Captured network error events strip URL query parameters, request bodies, headers, and cookies by default.
+- **Chrome Web Store User Data Policy certifications:**
+  - I do not sell or transfer user data to third parties.
+  - I do not use or transfer user data for purposes unrelated to the item's single purpose.
+  - I do not use or transfer user data to determine creditworthiness or for lending purposes.
+
+---
+
+## 7. Required Store Assets & Dimensions
+
+| Asset | Required? | Exact Dimensions | Format & Rules | Notes for This Extension |
+| --- | --- | --- | --- | --- |
+| **Store Icon** | Required | `128 × 128 px` | PNG with transparency (96 × 96 px artwork centered with 16 px padding recommended) | Add matching `icons` (`16`, `32`, `48`, `128`) in `public/manifest.json` and `public/icons/` before final CWS upload. |
+| **Screenshots** | Required (1–5) | `1280 × 800 px` (preferred) or `640 × 400 px` | PNG or 24-bit JPEG (no alpha) | Recommended set: (1) Record Flow tab EN Light with Shadow DOM & SPA steps, (2) Record Flow tab KO Dark with `flow-qa/suite-1` preview, (3) Errors tab with `browser-error-log/v1` export & Ref button, (4) DevTools split view alongside a live web app. |
+| **Small Promo Tile** | Optional (required for featuring) | `440 × 280 px` | PNG or 24-bit JPEG (no alpha) | Clean HDS typography + `@ihyeon QA DevTools` badge, no text clipped near edges. |
+| **Marquee Promo Tile** | Optional | `1400 × 560 px` | PNG or 24-bit JPEG (no alpha) | Only needed if nominating for Chrome Web Store featured placement. |
+
+---
+
+## 8. Submission Checklist
+
+1. **Automated quality gate**
+   - [ ] Run `npm run check` (TypeScript strict typecheck, core unit tests, MV3 manifest checks, Shadow DOM + SPA Playwright E2E test, and `axe-core` WCAG 2.0 A/AA 0 violations).
+   - [ ] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.1`).
+2. **Icons & store media**
+   - [ ] Add `16×16`, `32×32`, `48×48`, and `128×128` PNG icons to `public/icons/` and declare `"icons"` in `public/manifest.json` (required by Chrome Web Store validation).
+   - [ ] Capture at least 2 screenshots at `1280 × 800 px` (EN Light + KO Dark, no alpha channel).
+3. **Package & checksum**
+   - [ ] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.1.zip`.
+   - [ ] Verify archive contents (`unzip -l qa-devtools-extension-v0.1.1.zip`) contain `manifest.json` at the zip root and zero dev/test files.
+   - [ ] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.1.zip`).
+4. **Manual unpacked Chrome smoke test**
+   - [ ] Load `dist/extension/` via `chrome://extensions` → **Developer mode** → **Load unpacked**.
+   - [ ] Verify DevTools **`@ihyeon QA`** panel opens cleanly with zero console errors.
+   - [ ] Test Shadow DOM click/input recording, SPA `pushState` / `replaceState` / `popstate` / `hashchange` step deduplication, assertion picker, password redaction (`***REDACTED***`), and Errors tab capture.
+5. **Chrome Web Store Developer Dashboard**
+   - [ ] Upload `qa-devtools-extension-v0.1.1.zip` in **Package**.
+   - [ ] Paste EN & KO titles, short descriptions, and detailed descriptions in **Store listing**, and upload store icon + screenshots.
+   - [ ] Paste Single-Purpose Statement, per-permission justifications (`activeTab`, `scripting`, `storage`), and Zero-Telemetry declarations in **Privacy practices**.
+   - [ ] Confirm **Visibility / Distribution** settings and click **Submit for review**.
