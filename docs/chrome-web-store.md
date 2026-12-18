@@ -1,6 +1,6 @@
-# Chrome Web Store Submission Pack (`v0.1.1`)
+# Chrome Web Store & Firefox AMO Submission Pack (`v0.1.2`)
 
-Ready-to-submit listing copy, policy disclosures, permission justifications, asset specifications, and launch verification checklist for **`@ihyeon QA DevTools — Flow Recorder & Error Inspector`**.
+Ready-to-submit listing copy, policy disclosures, permission justifications, bundled icon specs, Firefox MV3 / AMO notes, and launch verification checklist for **`@ihyeon QA DevTools — Flow Recorder & Error Inspector`**.
 
 ---
 
@@ -11,7 +11,7 @@ Ready-to-submit listing copy, policy disclosures, permission justifications, ass
 | **Extension Name (EN)** | `@ihyeon QA DevTools — Flow Recorder & Error Inspector` |
 | **Extension Name (KO)** | `@ihyeon QA DevTools — 플로우 녹화 & 오류 인스펙터` |
 | **Short Name** | `@ihyeon QA` |
-| **Version** | `0.1.1` (`Manifest V3`) |
+| **Version** | `0.1.2` (`Manifest V3` — Chromium & Firefox `>= 128.0`) |
 | **Primary Category** | `Developer Tools` |
 | **Languages** | `English`, `한국어 (Korean)` |
 | **Official Homepage** | `https://qa.hyeonse.dev` |
@@ -47,10 +47,10 @@ Shadow DOM·SPA 플로우를 flow-qa/suite-1 JSON으로 녹화하고 페이지 �
 KEY FEATURES
 
 1. Flow Recorder (flow-qa/suite-1 JSON)
-- Record clicks, text inputs, route transitions, and explicit element assertions (assertVisible / assertText) directly from Chrome DevTools.
+- Record clicks, text/textarea inputs, <select> choices, checkbox/radio toggles, Enter key submissions, route transitions, and explicit element assertions (assertVisible / assertText) directly from browser DevTools.
 - Open Shadow DOM support via event.composedPath() resolves the deepest interactive element across nested shadow roots and prioritizes resilient locators (testId > role+name > label > text > css).
 - Dynamic SPA routing support captures history.pushState, history.replaceState, popstate, and hashchange transitions with automatic deduplication of identical consecutive routes.
-- Consecutive typing events into the same field are automatically merged, and sensitive inputs (password, OTP, credit-card, token/secret fields) are automatically masked to ***REDACTED***.
+- Consecutive typing events into the same field are automatically merged, sensitive inputs (password, OTP, credit-card, token/secret fields) are automatically masked to ***REDACTED***, and bounded ring buffers (500 steps / 200 errors) protect long sessions from memory growth.
 - Export schema-valid flow-qa/suite-1 JSON ready for @ihyeon/flow-qa and @ihyeon/qa-mcp.
 
 2. Browser Error Inspector (browser-error-log/v1 JSON)
@@ -77,10 +77,10 @@ HOW TO USE
 핵심 기능
 
 1. 플로우 녹화 (flow-qa/suite-1 JSON)
-- Chrome DevTools 패널에서 클릭, 입력, 라우트 이동, 요소 Assertion(assertVisible / assertText)을 실시간으로 녹화합니다.
+- 브라우저 DevTools 패널에서 클릭, 텍스트/textarea 입력, <select> 선택, 체크박스·라디오 토글, Enter 키 제출, 라우트 이동, 요소 Assertion(assertVisible / assertText)을 실시간으로 녹화합니다.
 - event.composedPath() 기반 Open Shadow DOM 지원으로 중첩된 Shadow Root 내부의 실제 상호작용 요소를 정확히 찾고, 안정적인 로케이터 우선순위(testId > role+name > label > text > css)를 생성합니다.
 - history.pushState, history.replaceState, popstate, hashchange를 추적해 동적 SPA 라우트 이동을 중복 없이 깔끔한 open 단계로 기록합니다.
-- 동일 입력 필드의 연속 타이핑을 자동 병합하며, 비밀번호·OTP·카드번호·토큰 등 민감 필드는 자동으로 ***REDACTED***로 마스킹합니다.
+- 동일 입력 필드의 연속 타이핑을 자동 병합하며, 비밀번호·OTP·카드번호·토큰 등 민감 필드는 자동으로 ***REDACTED***로 마스킹하고, 링 버퍼 상한(단계 500개 / 오류 200개)으로 장시간 녹화 시 메모리 사용을 안전하게 제한합니다.
 - @ihyeon/flow-qa 및 @ihyeon/qa-mcp에서 바로 실행할 수 있는 flow-qa/suite-1 JSON으로 복사/다운로드합니다.
 
 2. 오류 인스펙터 (browser-error-log/v1 JSON)
@@ -148,31 +148,43 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 
 | Asset | Required? | Exact Dimensions | Format & Rules | Notes for This Extension |
 | --- | --- | --- | --- | --- |
-| **Store Icon** | Required | `128 × 128 px` | PNG with transparency (96 × 96 px artwork centered with 16 px padding recommended) | Add matching `icons` (`16`, `32`, `48`, `128`) in `public/manifest.json` and `public/icons/` before final CWS upload. |
+| **Store & Extension Icons** | Required (**Bundled**) | `16×16`, `48×48`, `128×128 px` | PNG with transparency (128px uses 96×96 artwork centered with 16px padding) | **Already bundled** in `public/icons/icon-{16,48,128}.png`, declared in `icons` & `action.default_icon` in both Chromium and Firefox manifests, and verified by automated PNG header/dimension tests. |
 | **Screenshots** | Required (1–5) | `1280 × 800 px` (preferred) or `640 × 400 px` | PNG or 24-bit JPEG (no alpha) | Recommended set: (1) Record Flow tab EN Light with Shadow DOM & SPA steps, (2) Record Flow tab KO Dark with `flow-qa/suite-1` preview, (3) Errors tab with `browser-error-log/v1` export & Ref button, (4) DevTools split view alongside a live web app. |
 | **Small Promo Tile** | Optional (required for featuring) | `440 × 280 px` | PNG or 24-bit JPEG (no alpha) | Clean HDS typography + `@ihyeon QA DevTools` badge, no text clipped near edges. |
 | **Marquee Promo Tile** | Optional | `1400 × 560 px` | PNG or 24-bit JPEG (no alpha) | Only needed if nominating for Chrome Web Store featured placement. |
 
 ---
 
-## 8. Submission Checklist
+## 8. Firefox MV3 & Mozilla Add-ons (AMO) Notes
+
+- **Build output:** `npm run build` automatically produces both `dist/extension/` (Chromium MV3 with `background.service_worker`) and `dist/firefox/` (Firefox MV3 with `background.scripts` + `browser_specific_settings.gecko`).
+- **Gecko metadata:** `id: "qa-devtools@hyeonse.dev"`, `strict_min_version: "128.0"` (required for `scripting.executeScript({ world: "MAIN" })`).
+- **Cross-browser WebExtension API:** All extension scripts resolve `globalThis.browser ?? globalThis.chrome` cleanly so DevTools panels, background messaging, and injected recorders work identically across Chromium and Firefox.
+- **AMO package:** `npm run pack:zip` (or `npm run pack:firefox`) emits `qa-devtools-extension-firefox-v0.1.2.zip` with `manifest.json` and `icons/` at the archive root.
+- **AMO review source code note:** All JavaScript is compiled via `tsc` without minification or bundling (`npm ci && npm run build` reproduces `dist/firefox/` deterministically from `src/` and `public/`).
+- **Local Firefox smoke test:** Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → select `dist/firefox/manifest.json`.
+
+---
+
+## 9. Submission Checklist
 
 1. **Automated quality gate**
-   - [ ] Run `npm run check` (TypeScript strict typecheck, core unit tests, MV3 manifest checks, Shadow DOM + SPA Playwright E2E test, and `axe-core` WCAG 2.0 A/AA 0 violations).
-   - [ ] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.1`).
+   - [x] Run `npm run check` (TypeScript strict typecheck, core unit & ring-buffer tests, Chromium & Firefox MV3 manifest/icon checks, dual-browser Chromium + Firefox Shadow DOM/SPA/form Playwright E2E tests, and `axe-core` WCAG 2.0 A/AA 0 violations).
+   - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.2`).
 2. **Icons & store media**
-   - [ ] Add `16×16`, `32×32`, `48×48`, and `128×128` PNG icons to `public/icons/` and declare `"icons"` in `public/manifest.json` (required by Chrome Web Store validation).
+   - [x] Bundled `16×16`, `48×48`, and `128×128` PNG icons in `public/icons/` and declared `icons` + `action.default_icon` in `public/manifest.json`.
    - [ ] Capture at least 2 screenshots at `1280 × 800 px` (EN Light + KO Dark, no alpha channel).
 3. **Package & checksum**
-   - [ ] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.1.zip`.
-   - [ ] Verify archive contents (`unzip -l qa-devtools-extension-v0.1.1.zip`) contain `manifest.json` at the zip root and zero dev/test files.
-   - [ ] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.1.zip`).
-4. **Manual unpacked Chrome smoke test**
-   - [ ] Load `dist/extension/` via `chrome://extensions` → **Developer mode** → **Load unpacked**.
+   - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.2.zip` and `qa-devtools-extension-firefox-v0.1.2.zip`.
+   - [x] Verify both archives contain `manifest.json` + `icons/` at the zip root and zero dev/test files.
+   - [x] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.2.zip qa-devtools-extension-firefox-v0.1.2.zip`).
+4. **Manual unpacked browser smoke test**
+   - [ ] Chromium: load `dist/extension/` via `chrome://extensions` → **Developer mode** → **Load unpacked**.
+   - [ ] Firefox: load `dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
    - [ ] Verify DevTools **`@ihyeon QA`** panel opens cleanly with zero console errors.
-   - [ ] Test Shadow DOM click/input recording, SPA `pushState` / `replaceState` / `popstate` / `hashchange` step deduplication, assertion picker, password redaction (`***REDACTED***`), and Errors tab capture.
-5. **Chrome Web Store Developer Dashboard**
-   - [ ] Upload `qa-devtools-extension-v0.1.1.zip` in **Package**.
-   - [ ] Paste EN & KO titles, short descriptions, and detailed descriptions in **Store listing**, and upload store icon + screenshots.
+   - [ ] Test Shadow DOM click/input/`<select>`/`<textarea>`/checkbox/`Enter` recording, SPA route deduplication, assertion picker, password redaction (`***REDACTED***`), and Errors tab capture.
+5. **Chrome Web Store & Firefox AMO Developer Dashboards**
+   - [ ] Upload `qa-devtools-extension-v0.1.2.zip` in Chrome Web Store **Package** and `qa-devtools-extension-firefox-v0.1.2.zip` in Firefox AMO **Submit a New Add-on**.
+   - [ ] Paste EN & KO titles, short descriptions, and detailed descriptions in **Store listing**, and upload store icon (`public/icons/icon-128.png`) + screenshots.
    - [ ] Paste Single-Purpose Statement, per-permission justifications (`activeTab`, `scripting`, `storage`), and Zero-Telemetry declarations in **Privacy practices**.
    - [ ] Confirm **Visibility / Distribution** settings and click **Submit for review**.

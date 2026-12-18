@@ -2,8 +2,13 @@
   "manifest_version": 3,
   "name": "@ihyeon QA DevTools — Flow Recorder & Error Inspector",
   "short_name": "@ihyeon QA",
-  "version": "0.1.1",
-  "description": "Record local web flows as flow-qa/suite-1 JSON and capture page errors as browser-error-log/v1 JSON directly inside Chrome DevTools. 100% local, zero cloud upload.",
+  "version": "0.1.2",
+  "description": "Record Shadow DOM & SPA flows as flow-qa/suite-1 JSON and capture page errors as browser-error-log/v1 locally in DevTools.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": [
     "activeTab",
     "scripting",
@@ -16,6 +21,11 @@
   },
   "action": {
     "default_title": "@ihyeon QA DevTools",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   }
 }

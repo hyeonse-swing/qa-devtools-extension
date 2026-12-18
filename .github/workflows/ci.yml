@@ -35,15 +35,17 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium
+      - name: Install Playwright Chromium and Firefox
+        run: npx playwright install chromium firefox
       - run: npm run check
       - run: npm run pack:zip
       - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         uses: actions/upload-artifact@v4
         with:
-          name: qa-devtools-extension-mv3-zip
-          path: qa-devtools-extension-v*.zip
+          name: qa-devtools-extension-mv3-zips
+          path: |
+            qa-devtools-extension-v*.zip
+            qa-devtools-extension-firefox-v*.zip
 
   github_release:
     name: Publish GitHub Release
@@ -80,13 +82,14 @@ jobs:
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Install dependencies and pack MV3 archive
+      - name: Install dependencies and pack MV3 archives
         if: steps.check_release.outputs.exists == 'false'
         run: |
           npm ci
           npm run pack:zip
-          ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
-          sha256sum "$ZIP" > SHA256SUMS
+          CHROMIUM_ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
+          FIREFOX_ZIP="qa-devtools-extension-firefox-v${{ steps.meta.outputs.version }}.zip"
+          sha256sum "$CHROMIUM_ZIP" "$FIREFOX_ZIP" > SHA256SUMS
           cat SHA256SUMS
       - name: Create GitHub Release
         if: steps.check_release.outputs.exists == 'false'
@@ -94,8 +97,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
-          gh release create "$TAG" "$ZIP" SHA256SUMS \
+          CHROMIUM_ZIP="qa-devtools-extension-v${{ steps.meta.outputs.version }}.zip"
+          FIREFOX_ZIP="qa-devtools-extension-firefox-v${{ steps.meta.outputs.version }}.zip"
+          gh release create "$TAG" "$CHROMIUM_ZIP" "$FIREFOX_ZIP" SHA256SUMS \
             --target "${{ github.sha }}" \
             --title "@ihyeon QA DevTools Extension $TAG" \
             --generate-notes

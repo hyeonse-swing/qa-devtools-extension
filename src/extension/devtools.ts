@@ -1,7 +1,7 @@
-declare const chrome: any;
+const extApi: any = (globalThis as any).browser ?? (globalThis as any).chrome;
 
-if (typeof chrome !== 'undefined' && chrome.devtools?.panels) {
-  chrome.devtools.panels.create('@ihyeon QA', '', 'panel.html');
+if (extApi?.devtools?.panels?.create) {
+  extApi.devtools.panels.create('@ihyeon QA', 'icons/icon-16.png', 'panel.html');
 }
 
 export {};

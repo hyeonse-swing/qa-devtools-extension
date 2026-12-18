@@ -1,8 +1,29 @@
-declare const chrome: any;
+const extApi: any = (globalThis as any).browser ?? (globalThis as any).chrome;
 
 const panelPorts = new Map<number, any>();
 
-chrome.runtime.onConnect.addListener((port: any) => {
+function sendToTab(tabId: number, payload: unknown): void {
+  try {
+    Promise.resolve(extApi?.tabs?.sendMessage?.(tabId, payload)).catch(() => {});
+  } catch {
+    // Tab may have navigated or closed
+  }
+}
+
+async function injectScript(tabId: number, files: string[], world?: 'MAIN'): Promise<void> {
+  if (!extApi?.scripting?.executeScript) return;
+  try {
+    await extApi.scripting.executeScript({
+      target: { tabId },
+      ...(world ? { world } : {}),
+      files,
+    });
+  } catch {
+    // Restricted pages (chrome://, about:, addons.mozilla.org) cannot be scripted
+  }
+}
+
+extApi?.runtime?.onConnect?.addListener((port: any) => {
   if (port.name !== 'ihyeon-qa-devtools') return;
   let boundTabId: number | null = null;
 
@@ -17,33 +38,19 @@ chrome.runtime.onConnect.addListener((port: any) => {
     if (typeof tabId !== 'number') return;
 
     if (msg.type === 'start-recording') {
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['extension/content-recorder.js'],
-      });
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        world: 'MAIN',
-        files: ['extension/page-route-tap.js'],
-      });
-      chrome.tabs.sendMessage(tabId, { type: 'qa:recorder-start' }).catch(() => {});
+      await injectScript(tabId, ['extension/content-recorder.js']);
+      await injectScript(tabId, ['extension/page-route-tap.js'], 'MAIN');
+      sendToTab(tabId, { type: 'qa:recorder-start' });
     } else if (msg.type === 'stop-recording') {
-      chrome.tabs.sendMessage(tabId, { type: 'qa:recorder-stop' }).catch(() => {});
+      sendToTab(tabId, { type: 'qa:recorder-stop' });
     } else if (msg.type === 'toggle-assertion-picker') {
-      chrome.tabs.sendMessage(tabId, { type: 'qa:toggle-picker', enabled: Boolean(msg.enabled) }).catch(() => {});
+      sendToTab(tabId, { type: 'qa:toggle-picker', enabled: Boolean(msg.enabled) });
     } else if (msg.type === 'start-error-watch') {
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['extension/content-recorder.js'],
-      });
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        world: 'MAIN',
-        files: ['extension/page-error-tap.js'],
-      });
-      chrome.tabs.sendMessage(tabId, { type: 'qa:errors-start' }).catch(() => {});
+      await injectScript(tabId, ['extension/content-recorder.js']);
+      await injectScript(tabId, ['extension/page-error-tap.js'], 'MAIN');
+      sendToTab(tabId, { type: 'qa:errors-start' });
     } else if (msg.type === 'stop-error-watch') {
-      chrome.tabs.sendMessage(tabId, { type: 'qa:errors-stop' }).catch(() => {});
+      sendToTab(tabId, { type: 'qa:errors-stop' });
     }
   });
 
@@ -54,7 +61,7 @@ chrome.runtime.onConnect.addListener((port: any) => {
   });
 });
 
-chrome.runtime.onMessage.addListener((msg: any, sender: any) => {
+extApi?.runtime?.onMessage?.addListener((msg: any, sender: any) => {
   const tabId = sender?.tab?.id;
   if (typeof tabId !== 'number') return;
   const port = panelPorts.get(tabId);

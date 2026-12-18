@@ -3,7 +3,9 @@
   if (win.__ihyeonQaRecorderInstalled) return;
   win.__ihyeonQaRecorderInstalled = true;
 
-  const chromeApi = (globalThis as unknown as { chrome?: any }).chrome;
+  const extApi =
+    (globalThis as unknown as { browser?: any; chrome?: any }).browser ??
+    (globalThis as unknown as { chrome?: any }).chrome;
 
   let recording = false;
   let pickingAssertion = false;
@@ -99,6 +101,35 @@
       }
     }
     return null;
+  }
+
+  function resolveSelectTarget(ev: Event): HTMLSelectElement | null {
+    const path = getEventElementPath(ev);
+    for (const el of path) {
+      if (el.tagName.toLowerCase() === 'select' && typeof (el as HTMLSelectElement).value === 'string') {
+        return el as HTMLSelectElement;
+      }
+    }
+    return null;
+  }
+
+  function isLabelForwardingToToggleControl(ev: Event): boolean {
+    const path = getEventElementPath(ev);
+    for (const el of path) {
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'button' || tag === 'a' || tag === 'select' || tag === 'textarea') {
+        return false;
+      }
+      if (tag === 'label') {
+        const control = (el as HTMLLabelElement).control;
+        if (control && control.tagName.toLowerCase() === 'input') {
+          const inputType = (control.getAttribute('type') ?? 'text').toLowerCase();
+          return inputType === 'checkbox' || inputType === 'radio';
+        }
+        return false;
+      }
+    }
+    return false;
   }
 
   function resolveLabelText(htmlEl: HTMLElement): string {
@@ -228,14 +259,19 @@
   function snapshotElement(el: Element | null) {
     if (!el) return null;
     const htmlEl = el as HTMLElement;
+    const tagName = htmlEl.tagName.toLowerCase();
     const labelText = resolveLabelText(htmlEl);
+    const rawText =
+      tagName === 'select' || tagName === 'input' || tagName === 'textarea'
+        ? ''
+        : (htmlEl.innerText || htmlEl.textContent || '').trim().slice(0, 120);
     return {
-      tagName: htmlEl.tagName.toLowerCase(),
+      tagName,
       testId: htmlEl.getAttribute('data-testid') ?? htmlEl.getAttribute('data-test-id'),
       role: htmlEl.getAttribute('role'),
       ariaLabel: htmlEl.getAttribute('aria-label'),
       labelText,
-      text: (htmlEl.innerText || htmlEl.textContent || '').trim().slice(0, 120),
+      text: rawText,
       placeholder: htmlEl.getAttribute('placeholder'),
       inputType: htmlEl.getAttribute('type'),
       nameAttr: htmlEl.getAttribute('name'),
@@ -246,7 +282,7 @@
 
   function emit(msg: unknown) {
     try {
-      chromeApi?.runtime?.sendMessage?.(msg);
+      extApi?.runtime?.sendMessage?.(msg);
     } catch {
       // Extension context may have reloaded
     }
@@ -290,6 +326,11 @@
       const snap = snapshotElement(target);
       if (!snap) return;
 
+      if (!pickingAssertion && isLabelForwardingToToggleControl(ev)) {
+        // Browser will synthesize a click on the associated checkbox/radio control
+        return;
+      }
+
       if (pickingAssertion) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -305,6 +346,11 @@
         return;
       }
 
+      if (snap.tagName === 'select' || snap.tagName === 'option') {
+        // Native <select> interactions are recorded cleanly via the change event
+        return;
+      }
+
       emit({ type: 'qa:recorded-event', event: { kind: 'click', target: snap, timestamp: Date.now() } });
       setTimeout(checkRoute, 50);
     },
@@ -315,11 +361,57 @@
     'input',
     ev => {
       if (!recording) return;
+      const selectEl = resolveSelectTarget(ev);
+      if (selectEl) {
+        // <select> fires composed `input` across Shadow DOM boundaries (`change` is non-composed)
+        const snap = snapshotElement(selectEl);
+        if (!snap) return;
+        emit({
+          type: 'qa:recorded-event',
+          event: { kind: 'select', target: snap, value: selectEl.value, timestamp: Date.now() },
+        });
+        return;
+      }
       const el = resolveInputTarget(ev);
       if (!el) return;
       const snap = snapshotElement(el);
       if (!snap) return;
       emit({ type: 'qa:recorded-event', event: { kind: 'fill', target: snap, value: el.value, timestamp: Date.now() } });
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'change',
+    ev => {
+      if (!recording) return;
+      const selectEl = resolveSelectTarget(ev);
+      if (!selectEl) return;
+      const snap = snapshotElement(selectEl);
+      if (!snap) return;
+      emit({
+        type: 'qa:recorded-event',
+        event: { kind: 'select', target: snap, value: selectEl.value, timestamp: Date.now() },
+      });
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'keydown',
+    ev => {
+      if (!recording || pickingAssertion) return;
+      if (ev.key !== 'Enter' || ev.isComposing || ev.repeat) return;
+      if (ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      const el = resolveInputTarget(ev);
+      if (!el || el.tagName.toLowerCase() !== 'input') return;
+      const snap = snapshotElement(el);
+      if (!snap) return;
+      emit({
+        type: 'qa:recorded-event',
+        event: { kind: 'press', target: snap, key: 'Enter', timestamp: Date.now() },
+      });
+      setTimeout(checkRoute, 50);
     },
     true,
   );
@@ -336,7 +428,7 @@
     }
   });
 
-  chromeApi?.runtime?.onMessage?.addListener?.((msg: any) => {
+  extApi?.runtime?.onMessage?.addListener?.((msg: any) => {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'qa:recorder-start') {
       recording = true;

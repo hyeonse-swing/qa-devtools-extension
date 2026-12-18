@@ -1,17 +1,20 @@
 import {
+  appendCapturedError,
+  appendRecordedStep,
   buildErrorLogExport,
   buildFlowQaSuite,
   formatEventReference,
   hasExplicitAssertion,
+  MAX_CAPTURED_ERRORS,
+  MAX_RECORDED_STEPS,
   normalizeCapturedError,
-  normalizeRecordedSteps,
   type BrowserErrorEventV1,
   type CapturedErrorInput,
   type FlowQaStep,
   type RawRecordedEvent,
 } from '../core/index.js';
 
-declare const chrome: any;
+const extApi: any = (globalThis as any).browser ?? (globalThis as any).chrome;
 
 type Locale = 'en' | 'ko';
 
@@ -81,12 +84,12 @@ let errors: BrowserErrorEventV1[] = [];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const port =
-  typeof chrome !== 'undefined' && chrome.runtime?.connect
-    ? chrome.runtime.connect({ name: 'ihyeon-qa-devtools' })
+  extApi?.runtime?.connect
+    ? extApi.runtime.connect({ name: 'ihyeon-qa-devtools' })
     : null;
 const inspectedTabId =
-  typeof chrome !== 'undefined' && chrome.devtools?.inspectedWindow
-    ? chrome.devtools.inspectedWindow.tabId
+  typeof extApi?.devtools?.inspectedWindow?.tabId === 'number'
+    ? extApi.devtools.inspectedWindow.tabId
     : null;
 
 if (port && typeof inspectedTabId === 'number') {
@@ -105,31 +108,17 @@ if (port && typeof inspectedTabId === 'number') {
 }
 
 function pushRawEvent(event: RawRecordedEvent) {
-  const next = normalizeRecordedSteps([event]);
-  if (next.length === 0) return;
-  const candidate = next[0];
-  const prev = steps[steps.length - 1];
-  if (candidate.type === 'open' && prev && prev.type === 'open' && prev.path === candidate.path) {
+  const nextSteps = appendRecordedStep(steps, event, MAX_RECORDED_STEPS);
+  if (nextSteps.length === steps.length && nextSteps.every((step, i) => step === steps[i])) {
     return;
   }
-  if (
-    candidate.type === 'fill' &&
-    prev &&
-    prev.type === 'fill' &&
-    prev.locator.by === candidate.locator.by &&
-    prev.locator.value === candidate.locator.value &&
-    (prev.locator.name ?? '') === (candidate.locator.name ?? '')
-  ) {
-    prev.value = candidate.value;
-  } else {
-    steps.push(candidate);
-  }
+  steps = nextSteps;
   render();
 }
 
 function pushCapturedError(raw: CapturedErrorInput) {
   const project = $<HTMLInputElement>('input-project').value || 'devtools-capture';
-  errors.push(normalizeCapturedError(raw, { project }));
+  errors = appendCapturedError(errors, normalizeCapturedError(raw, { project }), MAX_CAPTURED_ERRORS);
   render();
 }
 
@@ -323,6 +312,9 @@ $('btn-pick-assert').addEventListener('click', () => {
 
 $('btn-add-assert').addEventListener('click', () => {
   steps.push({ type: 'assertVisible', locator: { by: 'testId', value: 'page-ready' }, visible: true });
+  if (steps.length > MAX_RECORDED_STEPS) {
+    steps = steps.slice(steps.length - MAX_RECORDED_STEPS);
+  }
   render();
 });
 

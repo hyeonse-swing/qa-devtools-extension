@@ -18,7 +18,9 @@ export interface ElementSnapshot {
   cssSelector?: string | null;
 }
 
-const SENSITIVE_NAME_RE = /(?:password|passwd|pwd|secret|token|cvv|cvc|card|credit|ssn|otp|pin|auth)/i;
+const SENSITIVE_LONG_RE = /(?:password|passwd|secret|token|credit)/i;
+const SENSITIVE_TOKEN_RE =
+  /(?:^|[^a-zA-Z])(?:(?:pwd|cvv|cvc|card|ssn|otp|pin|auth)|(?:PWD|CVV|CVC|CARD|SSN|OTP|PIN|AUTH)|(?:Pwd|Cvv|Cvc|Card|Ssn|Otp|Pin|Auth))(?:$|[^a-z])|(?:[a-z])(?:Pwd|Cvv|Cvc|Card|Ssn|Otp|Pin|Auth)(?:$|[^a-z])/;
 const SENSITIVE_AUTOCOMPLETE_RE = /(?:current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp)/i;
 
 const IMPLICIT_ROLES: Record<string, string> = {
@@ -34,15 +36,19 @@ function clean(value: string | null | undefined, maxLen = 120): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+function matchesSensitiveName(value: string): boolean {
+  return SENSITIVE_LONG_RE.test(value) || SENSITIVE_TOKEN_RE.test(value);
+}
+
 export function isSensitiveInput(snapshot: ElementSnapshot): boolean {
   const inputType = clean(snapshot.inputType).toLowerCase();
   if (inputType === 'password') return true;
   const ac = clean(snapshot.autocomplete).toLowerCase();
   if (ac && SENSITIVE_AUTOCOMPLETE_RE.test(ac)) return true;
   const nameAttr = clean(snapshot.nameAttr);
-  if (nameAttr && SENSITIVE_NAME_RE.test(nameAttr)) return true;
+  if (nameAttr && matchesSensitiveName(nameAttr)) return true;
   const label = clean(snapshot.labelText) || clean(snapshot.ariaLabel) || clean(snapshot.placeholder);
-  if (label && SENSITIVE_NAME_RE.test(label)) return true;
+  if (label && matchesSensitiveName(label)) return true;
   return false;
 }
 

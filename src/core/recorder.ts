@@ -2,16 +2,19 @@ import { inferLocator, isSensitiveInput, sameLocator, type ElementSnapshot, type
 
 export type FlowQaStep =
   | { type: 'open'; path: string }
+  | { type: 'act'; instruction: string }
   | { type: 'click'; locator: FlowQaLocator }
   | { type: 'fill'; locator: FlowQaLocator; value: string }
   | { type: 'assertVisible'; locator: FlowQaLocator; visible: boolean }
   | { type: 'assertText'; locator: FlowQaLocator; expected: string; match: 'equals' | 'contains' }
-  | { type: 'assertUrl'; path: string };
+  | { type: 'assertUrl'; expected: string };
 
 export type RawRecordedEvent =
   | { kind: 'navigate'; path: string; timestamp?: number }
   | { kind: 'click'; target: ElementSnapshot; timestamp?: number }
   | { kind: 'fill'; target: ElementSnapshot; value: string; timestamp?: number }
+  | { kind: 'select'; target: ElementSnapshot; value: string; timestamp?: number }
+  | { kind: 'press'; target: ElementSnapshot; key: string; timestamp?: number }
   | { kind: 'assertVisible'; target: ElementSnapshot; visible?: boolean; timestamp?: number }
   | { kind: 'assertText'; target: ElementSnapshot; expected: string; match?: 'equals' | 'contains'; timestamp?: number }
   | { kind: 'assertUrl'; path: string; timestamp?: number };
@@ -33,6 +36,7 @@ export interface FlowQaSuiteDocument {
 }
 
 export const REDACTED_VALUE = '***REDACTED***';
+export const MAX_RECORDED_STEPS = 500;
 
 function normalizePath(raw: string): string {
   const trimmed = raw.trim();
@@ -49,47 +53,88 @@ function normalizePath(raw: string): string {
   return safe.startsWith('//') ? `/${safe.replace(/^\/+/, '')}` : safe;
 }
 
-export function normalizeRecordedSteps(events: readonly RawRecordedEvent[]): FlowQaStep[] {
-  const steps: FlowQaStep[] = [];
+function describeLocatorForInstruction(locator: FlowQaLocator): string {
+  if (locator.by === 'label' || locator.by === 'text') {
+    return `"${locator.value}"`;
+  }
+  if (locator.by === 'role') {
+    return locator.name ? `${locator.value} "${locator.name}"` : locator.value;
+  }
+  if (locator.by === 'testId') {
+    return `[data-testid="${locator.value}"]`;
+  }
+  return locator.value;
+}
 
-  for (const ev of events) {
-    if (ev.kind === 'navigate') {
-      const p = normalizePath(ev.path);
-      const prev = steps[steps.length - 1];
-      if (prev && prev.type === 'open' && prev.path === p) continue;
-      steps.push({ type: 'open', path: p });
-      continue;
-    }
+function clampBuffer<T>(items: T[], maxItems: number): T[] {
+  const cap = Number.isFinite(maxItems) && maxItems > 0 ? Math.floor(maxItems) : MAX_RECORDED_STEPS;
+  if (items.length <= cap) return items;
+  return items.slice(items.length - cap);
+}
 
-    if (ev.kind === 'assertUrl') {
-      steps.push({ type: 'assertUrl', path: normalizePath(ev.path) });
-      continue;
-    }
-
-    const locator = inferLocator(ev.target);
-    if (!locator) continue;
-
-    if (ev.kind === 'click') {
-      steps.push({ type: 'click', locator });
-    } else if (ev.kind === 'fill') {
-      const maskedValue = isSensitiveInput(ev.target) ? REDACTED_VALUE : ev.value;
-      const prev = steps[steps.length - 1];
-      // Merge consecutive typing/fill events targeting the same input locator
-      if (prev && prev.type === 'fill' && sameLocator(prev.locator, locator)) {
-        prev.value = maskedValue;
-      } else {
-        steps.push({ type: 'fill', locator, value: maskedValue });
-      }
-    } else if (ev.kind === 'assertVisible') {
-      steps.push({ type: 'assertVisible', locator, visible: ev.visible ?? true });
-    } else if (ev.kind === 'assertText') {
-      const expected = ev.expected.trim();
-      if (!expected) continue;
-      steps.push({ type: 'assertText', locator, expected, match: ev.match ?? 'contains' });
-    }
+function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent): void {
+  if (ev.kind === 'navigate') {
+    const p = normalizePath(ev.path);
+    const prev = steps[steps.length - 1];
+    if (prev && prev.type === 'open' && prev.path === p) return;
+    steps.push({ type: 'open', path: p });
+    return;
   }
 
-  return steps;
+  if (ev.kind === 'assertUrl') {
+    steps.push({ type: 'assertUrl', expected: normalizePath(ev.path) });
+    return;
+  }
+
+  const locator = inferLocator(ev.target);
+  if (!locator) return;
+
+  if (ev.kind === 'click') {
+    steps.push({ type: 'click', locator });
+  } else if (ev.kind === 'fill' || ev.kind === 'select') {
+    const maskedValue = isSensitiveInput(ev.target) ? REDACTED_VALUE : ev.value;
+    const prev = steps[steps.length - 1];
+    // Merge consecutive typing/fill/select events targeting the same input locator
+    if (prev && prev.type === 'fill' && sameLocator(prev.locator, locator)) {
+      prev.value = maskedValue;
+    } else {
+      steps.push({ type: 'fill', locator, value: maskedValue });
+    }
+  } else if (ev.kind === 'press') {
+    const key = ev.key.trim().slice(0, 40);
+    if (!key) return;
+    steps.push({
+      type: 'act',
+      instruction: `Press ${key} in ${describeLocatorForInstruction(locator)}`,
+    });
+  } else if (ev.kind === 'assertVisible') {
+    steps.push({ type: 'assertVisible', locator, visible: ev.visible ?? true });
+  } else if (ev.kind === 'assertText') {
+    const expected = ev.expected.trim();
+    if (!expected) return;
+    steps.push({ type: 'assertText', locator, expected, match: ev.match ?? 'contains' });
+  }
+}
+
+export function normalizeRecordedSteps(
+  events: readonly RawRecordedEvent[],
+  maxSteps = MAX_RECORDED_STEPS,
+): FlowQaStep[] {
+  const steps: FlowQaStep[] = [];
+  for (const ev of events) {
+    appendNormalizedEvent(steps, ev);
+  }
+  return clampBuffer(steps, maxSteps);
+}
+
+export function appendRecordedStep(
+  existing: readonly FlowQaStep[],
+  event: RawRecordedEvent,
+  maxSteps = MAX_RECORDED_STEPS,
+): FlowQaStep[] {
+  const next = existing.map(step => (step.type === 'fill' ? { ...step } : step));
+  appendNormalizedEvent(next, event);
+  return clampBuffer(next, maxSteps);
 }
 
 export function hasExplicitAssertion(steps: readonly FlowQaStep[]): boolean {
@@ -118,7 +163,7 @@ export interface BuildSuiteOptions {
 export function buildFlowQaSuite(options: BuildSuiteOptions): FlowQaSuiteDocument {
   const suiteId = sanitizeId(options.suiteId ?? 'recorded-flow', 'recorded-flow');
   const caseId = sanitizeId(options.caseId ?? 'TC-001', 'tc-001').toUpperCase();
-  const steps = options.steps.slice();
+  const steps = clampBuffer(options.steps.slice(), MAX_RECORDED_STEPS);
 
   return {
     schemaVersion: 'flow-qa/suite-1',

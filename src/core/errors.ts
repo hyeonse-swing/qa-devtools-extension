@@ -49,6 +49,8 @@ export interface ErrorReference {
   eventId: string;
 }
 
+export const MAX_CAPTURED_ERRORS = 200;
+
 let captureSequence = 0;
 
 function sanitizeUrl(raw: string | undefined): string {
@@ -83,7 +85,7 @@ export function normalizeCapturedError(
     project: options.project.trim() || 'devtools-capture',
     environment: options.environment?.trim() || 'local',
     release: options.release?.trim() || '0.0.0-devtools',
-    sdkVersion: '0.1.1-devtools',
+    sdkVersion: '0.1.2-devtools',
     occurredAt: raw.occurredAt ?? new Date().toISOString(),
     viewId: options.viewId?.trim() || 'devtools-view-1',
     sequence: raw.sequence ?? captureSequence,
@@ -108,12 +110,28 @@ export function normalizeCapturedError(
   };
 }
 
-export function buildErrorLogExport(events: readonly BrowserErrorEventV1[]): BrowserErrorExportV1 {
+export function appendCapturedError(
+  existing: readonly BrowserErrorEventV1[],
+  next: BrowserErrorEventV1,
+  maxEvents = MAX_CAPTURED_ERRORS,
+): BrowserErrorEventV1[] {
+  const cap = Number.isFinite(maxEvents) && maxEvents > 0 ? Math.floor(maxEvents) : MAX_CAPTURED_ERRORS;
+  const combined = [...existing, next];
+  if (combined.length <= cap) return combined;
+  return combined.slice(combined.length - cap);
+}
+
+export function buildErrorLogExport(
+  events: readonly BrowserErrorEventV1[],
+  maxEvents = MAX_CAPTURED_ERRORS,
+): BrowserErrorExportV1 {
+  const cap = Number.isFinite(maxEvents) && maxEvents > 0 ? Math.floor(maxEvents) : MAX_CAPTURED_ERRORS;
+  const bounded = events.length > cap ? events.slice(events.length - cap) : events.slice();
   return {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     partial: true,
-    events: events.slice(),
+    events: bounded,
   };
 }
 

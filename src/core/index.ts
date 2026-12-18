@@ -6,8 +6,10 @@ export {
   type FlowQaLocator,
 } from './locator.js';
 export {
+  appendRecordedStep,
   buildFlowQaSuite,
   hasExplicitAssertion,
+  MAX_RECORDED_STEPS,
   normalizeRecordedSteps,
   REDACTED_VALUE,
   type BuildSuiteOptions,
@@ -16,8 +18,10 @@ export {
   type RawRecordedEvent,
 } from './recorder.js';
 export {
+  appendCapturedError,
   buildErrorLogExport,
   formatEventReference,
+  MAX_CAPTURED_ERRORS,
   normalizeCapturedError,
   type BrowserErrorEventV1,
   type BrowserErrorExportV1,
