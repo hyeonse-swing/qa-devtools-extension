@@ -8,6 +8,8 @@ Local-first Chrome / Arc / Edge / Firefox Manifest V3 DevTools extension providi
 
 > 한국어 문서는 [README.ko.md](https://github.com/hyeonse-swing/qa-devtools-extension/blob/main/README.ko.md)를 참고하세요.
 
+![@ihyeon QA DevTools Record Flow panel preview](https://raw.githubusercontent.com/hyeonse-swing/qa-devtools-extension/main/docs/store-screenshots/01-record-flow-en-light.png)
+
 ## Install Locally (Load Unpacked)
 
 ```bash

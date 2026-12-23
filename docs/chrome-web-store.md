@@ -149,7 +149,7 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 | Asset | Required? | Exact Dimensions | Format & Rules | Notes for This Extension |
 | --- | --- | --- | --- | --- |
 | **Store & Extension Icons** | Required (**Bundled**) | `16×16`, `48×48`, `128×128 px` | PNG with transparency (128px uses 96×96 artwork centered with 16px padding) | **Already bundled** in `public/icons/icon-{16,48,128}.png`, declared in `icons` & `action.default_icon` in both Chromium and Firefox manifests, and verified by automated PNG header/dimension tests. |
-| **Screenshots** | Required (1–5) | `1280 × 800 px` (preferred) or `640 × 400 px` | PNG or 24-bit JPEG (no alpha) | Recommended set: (1) Record Flow tab EN Light with Shadow DOM & SPA steps, (2) Record Flow tab KO Dark with `flow-qa/suite-1` preview, (3) Errors tab with `browser-error-log/v1` export & Ref button, (4) DevTools split view alongside a live web app. |
+| **Screenshots** | Required (1–5) (**Ready**) | `1280 × 800 px` | 24-bit RGB PNG (no alpha) | **Already generated** in `docs/store-screenshots/`: (1) `01-record-flow-en-light.png` (EN Light, Shadow DOM & SPA steps + `flow-qa/suite-1` JSON), (2) `02-record-flow-ko-dark.png` (KO Dark), (3) `03-errors-inspector-en-light.png` (Errors tab + `browser-error-log/v1` export & Ref copy). |
 | **Small Promo Tile** | Optional (required for featuring) | `440 × 280 px` | PNG or 24-bit JPEG (no alpha) | Clean HDS typography + `@ihyeon QA DevTools` badge, no text clipped near edges. |
 | **Marquee Promo Tile** | Optional | `1400 × 560 px` | PNG or 24-bit JPEG (no alpha) | Only needed if nominating for Chrome Web Store featured placement. |
 
@@ -173,7 +173,7 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
    - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.2`).
 2. **Icons & store media**
    - [x] Bundled `16×16`, `48×48`, and `128×128` PNG icons in `public/icons/` and declared `icons` + `action.default_icon` in `public/manifest.json`.
-   - [ ] Capture at least 2 screenshots at `1280 × 800 px` (EN Light + KO Dark, no alpha channel).
+   - [x] Capture 3 screenshots at exact `1280 × 800 px` 24-bit RGB PNG (no alpha channel) in `docs/store-screenshots/` (`01-record-flow-en-light.png`, `02-record-flow-ko-dark.png`, `03-errors-inspector-en-light.png`).
 3. **Package & checksum**
    - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.2.zip` and `qa-devtools-extension-firefox-v0.1.2.zip`.
    - [x] Verify both archives contain `manifest.json` + `icons/` at the zip root and zero dev/test files.

@@ -4,6 +4,8 @@
 
 > English documentation: [README.md](https://github.com/hyeonse-swing/qa-devtools-extension/blob/main/README.md)
 
+![@ihyeon QA DevTools 한국어 다크 모드 플로우 녹화 패널 미리보기](https://raw.githubusercontent.com/hyeonse-swing/qa-devtools-extension/main/docs/store-screenshots/02-record-flow-ko-dark.png)
+
 ## 핵심 기능
 
 - **플로우 녹화 탭:** 클릭·텍스트/`<textarea>` 입력·`<select>` 선택·체크박스/라디오 토글·`Enter` 제출·Open Shadow DOM(`event.composedPath()`) 상호작용·동적 SPA 라우트 이동(`pushState` / `replaceState` / `popstate` / `hashchange`)·요소 Assertion(`assertVisible` / `assertText`)을 실시간 녹화하고 `@ihyeon/flow-qa`에서 바로 검증·실행할 수 있는 `flow-qa/suite-1` JSON으로 내보냅니다. 연속 입력 자동 병합, 비밀번호/카드 입력 `***REDACTED***` 마스킹, 메모리 링 버퍼 상한(500 단계 / 200 오류)을 기본 지원합니다.
