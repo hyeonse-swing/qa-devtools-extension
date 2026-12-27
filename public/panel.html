@@ -40,6 +40,7 @@
       <p id="capture-privacy-note">Off by default. Turn on only with synthetic data. Turning it off clears captures.</p>
     </div>
     <p class="qa-notice" id="capture-unavailable" role="status" hidden></p>
+    <p class="qa-export-status" id="export-status" role="status"></p>
     <section id="view-record" role="tabpanel" aria-labelledby="tab-record" class="qa-view">
       <div class="qa-toolbar">
         <button type="button" class="qa-btn qa-btn--primary" id="btn-record">Start Recording</button>
@@ -94,9 +95,28 @@
         </label>
       </div>
 
-      <ul id="errors-list" class="qa-list"></ul>
+      <div class="qa-split">
+        <div class="qa-pane">
+          <h2 id="heading-errors-list">Captured Errors</h2>
+          <ul id="errors-list" class="qa-list"></ul>
+        </div>
+        <div class="qa-pane">
+          <h2 id="heading-errors-json">errors.json preview</h2>
+          <pre id="errors-preview" class="qa-code" tabindex="0" aria-labelledby="heading-errors-json"></pre>
+        </div>
+      </div>
     </section>
   </main>
+
+  <dialog id="export-review" class="qa-dialog" aria-labelledby="export-review-title" aria-describedby="export-review-note">
+    <h2 id="export-review-title">Review export</h2>
+    <p id="export-review-note">Review this exact JSON for private data before copying or downloading.</p>
+    <pre id="export-review-content" class="qa-code" tabindex="0" aria-labelledby="export-review-title"></pre>
+    <div class="qa-actions qa-dialog-actions">
+      <button type="button" class="qa-btn" id="export-cancel" autofocus>Cancel</button>
+      <button type="button" class="qa-btn qa-btn--primary" id="export-confirm">Confirm</button>
+    </div>
+  </dialog>
 
   <script type="module" src="extension/panel.js"></script>
 </body>

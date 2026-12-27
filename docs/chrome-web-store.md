@@ -1,4 +1,4 @@
-# Chrome Web Store & Firefox AMO Submission Pack (`v0.1.3`)
+# Chrome Web Store & Firefox AMO Submission Pack (`v0.1.4`)
 
 Ready-to-submit listing copy, policy disclosures, permission justifications, bundled icon specs, Firefox MV3 / AMO notes, and launch verification checklist for **`@ihyeon QA DevTools — Flow Recorder & Error Inspector`**.
 
@@ -11,7 +11,7 @@ Ready-to-submit listing copy, policy disclosures, permission justifications, bun
 | **Extension Name (EN)** | `@ihyeon QA DevTools — Flow Recorder & Error Inspector` |
 | **Extension Name (KO)** | `@ihyeon QA DevTools — 플로우 녹화 & 오류 인스펙터` |
 | **Short Name** | `@ihyeon QA` |
-| **Version** | `0.1.3` (`Manifest V3` — Chromium & Firefox `>= 128.0`) |
+| **Version** | `0.1.4` (`Manifest V3` — Chromium & Firefox `>= 128.0`) |
 | **Primary Category** | `Developer Tools` |
 | **Languages** | `English`, `한국어 (Korean)` |
 | **Official Homepage** | `https://qa.hyeonse.dev` |
@@ -135,7 +135,7 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 - **Zero telemetry / analytics / network calls:** The extension makes zero outbound HTTP/WebSocket requests, loads zero third-party analytics SDKs, and has zero backend servers.
 - **Built-in data minimization & redaction:**
   - Minimal capture keeps route paths, structural locators, error types, origins, and status codes. It excludes queries, fragments, input values, page text, raw error messages, and stacks.
-  - Detailed capture requires explicit opt-in. Turning it off clears captures. Stopping capture or closing the panel removes observation hooks.
+  - Detailed capture requires explicit opt-in. Copying or downloading detailed JSON requires confirming the exact preview. Turning detailed capture off clears captures. Stopping capture or closing the panel removes observation hooks.
   - Inputs with `type="password"`, sensitive `autocomplete` hints (`current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc`, `cc-exp`), or secret-like names/labels (`password`, `token`, `secret`, `cvv`, `card`, `otp`, `pin`, `auth`, `ssn`) are replaced locally with `***REDACTED***`.
   - Captured network error events strip URL query parameters, request bodies, headers, and cookies by default.
 - **Chrome Web Store User Data Policy certifications:**
@@ -161,7 +161,7 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 - **Build output:** `npm run build` automatically produces both `dist/extension/` (Chromium MV3 with `background.service_worker`) and `dist/firefox/` (Firefox MV3 with `background.scripts` + `browser_specific_settings.gecko`).
 - **Gecko metadata:** `id: "qa-devtools@hyeonse.dev"`, `strict_min_version: "128.0"` (required for `scripting.executeScript({ world: "MAIN" })`).
 - **Cross-browser WebExtension API:** All extension scripts resolve `globalThis.browser ?? globalThis.chrome` cleanly so DevTools panels, background messaging, and injected recorders work identically across Chromium and Firefox.
-- **AMO package:** `npm run pack:zip` (or `npm run pack:firefox`) emits `qa-devtools-extension-firefox-v0.1.3.zip` with `manifest.json` and `icons/` at the archive root.
+- **AMO package:** `npm run pack:zip` (or `npm run pack:firefox`) emits `qa-devtools-extension-firefox-v0.1.4.zip` with `manifest.json` and `icons/` at the archive root.
 - **AMO review source code note:** All JavaScript is compiled via `tsc` without minification or bundling (`npm ci && npm run build` reproduces `dist/firefox/` deterministically from `src/` and `public/`).
 - **Local Firefox smoke test:** Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → select `dist/firefox/manifest.json`.
 
@@ -171,21 +171,21 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 
 1. **Automated quality gate**
    - [x] Run `npm run check` (TypeScript strict typecheck, core unit & ring-buffer tests, Chromium & Firefox MV3 manifest/icon checks, dual-browser Chromium + Firefox Shadow DOM/SPA/form Playwright E2E tests, and `axe-core` WCAG 2.0 A/AA 0 violations).
-   - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.3`).
+   - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.4`).
 2. **Icons & store media**
    - [x] Bundled `16×16`, `48×48`, and `128×128` PNG icons in `public/icons/` and declared `icons` + `action.default_icon` in `public/manifest.json`.
    - [x] Capture 3 screenshots at exact `1280 × 800 px` 24-bit RGB PNG (no alpha channel) in `docs/store-screenshots/` (`01-record-flow-en-light.png`, `02-record-flow-ko-dark.png`, `03-errors-inspector-en-light.png`).
 3. **Package & checksum**
-   - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.3.zip` and `qa-devtools-extension-firefox-v0.1.3.zip`.
+   - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.4.zip` and `qa-devtools-extension-firefox-v0.1.4.zip`.
    - [x] Verify both archives contain `manifest.json` + `icons/` at the zip root and zero dev/test files.
-   - [x] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.3.zip qa-devtools-extension-firefox-v0.1.3.zip`).
+   - [x] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.4.zip qa-devtools-extension-firefox-v0.1.4.zip`).
 4. **Manual unpacked browser smoke test**
    - [ ] Chromium: load `dist/extension/` via `chrome://extensions` → **Developer mode** → **Load unpacked**.
    - [ ] Firefox: load `dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
    - [ ] Verify DevTools **`@ihyeon QA`** panel opens cleanly with zero console errors.
    - [ ] Test Shadow DOM click/input/`<select>`/`<textarea>`/checkbox/`Enter` recording, SPA route deduplication, assertion picker, password redaction (`***REDACTED***`), and Errors tab capture.
 5. **Chrome Web Store & Firefox AMO Developer Dashboards**
-   - [ ] Upload `qa-devtools-extension-v0.1.3.zip` in Chrome Web Store **Package** and `qa-devtools-extension-firefox-v0.1.3.zip` in Firefox AMO **Submit a New Add-on**.
+   - [ ] Upload `qa-devtools-extension-v0.1.4.zip` in Chrome Web Store **Package** and `qa-devtools-extension-firefox-v0.1.4.zip` in Firefox AMO **Submit a New Add-on**.
    - [ ] Paste EN & KO titles, short descriptions, and detailed descriptions in **Store listing**, and upload store icon (`public/icons/icon-128.png`) + screenshots.
    - [ ] Paste Single-Purpose Statement, per-permission justifications (`activeTab`, `scripting`), and Zero-Telemetry declarations in **Privacy practices**.
    - [ ] Confirm **Visibility / Distribution** settings and click **Submit for review**.

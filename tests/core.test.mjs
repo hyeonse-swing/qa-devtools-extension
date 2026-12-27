@@ -164,7 +164,7 @@ test('error normalization strips query params and formats browser-error-log/v1 e
   assert.equal(ev.page, 'https://demo.example.com/returns/RET-2421');
   assert.equal(ev.network?.url, 'https://demo.example.com/api/returns/RET-2421/approve');
   assert.equal(ev.network?.status, 503);
-  assert.equal(ev.sdkVersion, '0.1.3-devtools');
+  assert.equal(ev.sdkVersion, '0.1.4-devtools');
 
   const exp = buildErrorLogExport([ev]);
   assert.equal(exp.schemaVersion, 1);

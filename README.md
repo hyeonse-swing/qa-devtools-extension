@@ -20,6 +20,8 @@ Minimal capture omits query strings, fragments, input and selection values, page
 
 For synthetic QA sessions that need source values, explicitly enable **Include detailed capture data** before recording. Passwords and recognized sensitive fields remain masked. Turning off detail mode clears existing captures. Stopping capture or closing the panel detaches listeners and page hooks.
 
+The Errors tab previews the full `errors.json`, including stacks when detailed capture includes them. In detailed mode, copying or downloading opens a review dialog for the exact JSON snapshot. New captures do not alter that snapshot. Confirm to share, or cancel with the button or Escape. Minimal mode still copies and downloads in one click.
+
 ## Install Locally (Load Unpacked)
 
 ```bash

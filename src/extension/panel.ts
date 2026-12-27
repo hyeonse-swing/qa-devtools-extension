@@ -18,6 +18,13 @@ const extApi: any = (globalThis as any).browser ?? (globalThis as any).chrome;
 
 type Locale = 'en' | 'ko';
 
+type ExportSnapshot = {
+  action: 'copy' | 'download';
+  filename: string;
+  content: string;
+  trigger: HTMLButtonElement;
+};
+
 const COPY = {
   en: {
     privacy: '100% Local',
@@ -38,7 +45,15 @@ const COPY = {
     stepsHeading: 'Recorded Steps',
     suiteHeading: 'flow-qa/suite-1 JSON',
     copyJson: 'Copy JSON',
-    copied: 'Copied',
+    copied: 'Copied to clipboard.',
+    copyFailed: 'Could not copy. Select the JSON in the preview and copy it manually.',
+    errorsHeading: 'Captured Errors',
+    errorsPreview: 'errors.json preview',
+    reviewTitle: 'Review this JSON export',
+    reviewNote: 'The export can contain private data. Read the exact snapshot below. Cancel if it should stay in the panel.',
+    reviewCancel: 'Cancel',
+    reviewCopy: 'Confirm copy',
+    reviewDownload: 'Confirm download',
     download: 'Download',
     watchErrors: 'Watch Errors',
     stopErrors: 'Stop Watching',
@@ -68,7 +83,15 @@ const COPY = {
     stepsHeading: '녹화된 단계',
     suiteHeading: 'flow-qa/suite-1 JSON',
     copyJson: 'JSON 복사',
-    copied: '복사됨',
+    copied: '클립보드에 복사했습니다.',
+    copyFailed: '복사하지 못했습니다. 미리보기에서 JSON을 선택해 직접 복사하세요.',
+    errorsHeading: '수집된 오류',
+    errorsPreview: 'errors.json 미리보기',
+    reviewTitle: '내보낼 JSON 확인',
+    reviewNote: '이 파일에 개인정보가 포함될 수 있습니다. 아래에는 내보낼 내용 전체가 표시됩니다. 패널에만 남기려면 취소하세요.',
+    reviewCancel: '취소',
+    reviewCopy: '확인 후 복사',
+    reviewDownload: '확인 후 다운로드',
     download: '다운로드',
     watchErrors: '오류 감시 시작',
     stopErrors: '오류 감시 중지',
@@ -94,6 +117,8 @@ let steps: FlowQaStep[] = [];
 let errors: BrowserErrorEventV1[] = [];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const reviewDialog = $<HTMLDialogElement>('export-review');
+let pendingExport: ExportSnapshot | null = null;
 
 const port =
   extApi?.runtime?.connect
@@ -170,6 +195,59 @@ function downloadJson(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function performExport(snapshot: ExportSnapshot) {
+  if (snapshot.action === 'download') {
+    downloadJson(snapshot.filename, snapshot.content);
+    return;
+  }
+
+  const feedback = $('export-status');
+  try {
+    await navigator.clipboard.writeText(snapshot.content);
+    feedback.textContent = COPY[locale].copied;
+  } catch {
+    feedback.textContent = COPY[locale].copyFailed;
+  }
+}
+
+function requestExport(snapshot: ExportSnapshot) {
+  if (reviewDialog.open) return;
+  $('export-status').textContent = '';
+  if (!includeDetails) {
+    void performExport(snapshot);
+    return;
+  }
+
+  pendingExport = snapshot;
+  const t = COPY[locale];
+  $('export-review-title').textContent = `${t.reviewTitle} · ${snapshot.filename}`;
+  $('export-review-note').textContent = t.reviewNote;
+  $('export-review-content').textContent = snapshot.content;
+  $('export-cancel').textContent = t.reviewCancel;
+  $('export-confirm').textContent = snapshot.action === 'copy' ? t.reviewCopy : t.reviewDownload;
+  reviewDialog.showModal();
+  $('export-review-content').scrollTop = 0;
+  $('export-review-content').scrollLeft = 0;
+}
+
+function closeReview(confirm: boolean) {
+  const snapshot = pendingExport;
+  pendingExport = null;
+  $('export-review-content').textContent = '';
+  reviewDialog.close();
+  if (!snapshot) return;
+  const focusTarget = snapshot.trigger.isConnected ? snapshot.trigger : $('btn-copy-errors');
+  focusTarget.focus();
+  if (confirm) void performExport(snapshot);
+}
+
+$('export-cancel').addEventListener('click', () => closeReview(false));
+$('export-confirm').addEventListener('click', () => closeReview(true));
+reviewDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeReview(false);
+});
+
 function render() {
   const t = COPY[locale];
   document.documentElement.lang = locale;
@@ -221,6 +299,8 @@ function render() {
   $('btn-copy-errors').textContent = t.copyErrors;
   $('btn-download-errors').textContent = t.download;
   $('lbl-project').textContent = t.project;
+  $('heading-errors-list').textContent = t.errorsHeading;
+  $('heading-errors-json').textContent = t.errorsPreview;
 
   const warning = $('assert-warning');
   if (steps.length > 0 && !hasExplicitAssertion(steps)) {
@@ -284,6 +364,7 @@ function render() {
   }
 
   $('suite-preview').textContent = currentSuiteJson();
+  $('errors-preview').textContent = currentErrorsJson();
 
   const errorsList = $('errors-list');
   errorsList.textContent = '';
@@ -314,11 +395,12 @@ function render() {
       refBtn.type = 'button';
       refBtn.className = 'qa-btn';
       refBtn.textContent = t.copyRef;
-      refBtn.addEventListener('click', async () => {
-        await navigator.clipboard?.writeText(formatEventReference(err)).catch(() => {});
-        refBtn.textContent = t.copied;
-        setTimeout(() => { refBtn.textContent = COPY[locale].copyRef; }, 1200);
-      });
+      refBtn.addEventListener('click', () => requestExport({
+        action: 'copy',
+        filename: 'error-reference.json',
+        content: formatEventReference(err),
+        trigger: refBtn,
+      }));
 
       li.append(info, refBtn);
       errorsList.appendChild(li);
@@ -384,16 +466,6 @@ $('btn-clear-steps').addEventListener('click', () => { steps = []; render(); });
 $('input-suite-id').addEventListener('input', render);
 $('input-case-title').addEventListener('input', render);
 
-$('btn-copy-suite').addEventListener('click', async () => {
-  await navigator.clipboard?.writeText(currentSuiteJson()).catch(() => {});
-  $('btn-copy-suite').textContent = COPY[locale].copied;
-  setTimeout(() => { $('btn-copy-suite').textContent = COPY[locale].copyJson; }, 1200);
-});
-
-$('btn-download-suite').addEventListener('click', () => {
-  downloadJson('recorded-flow.suite.json', currentSuiteJson());
-});
-
 $('btn-watch-errors').addEventListener('click', () => {
   watchingErrors = !watchingErrors;
   captureUnavailable = false;
@@ -404,12 +476,19 @@ $('btn-watch-errors').addEventListener('click', () => {
 });
 
 $('btn-clear-errors').addEventListener('click', () => { errors = []; render(); });
-$('btn-copy-errors').addEventListener('click', async () => {
-  await navigator.clipboard?.writeText(currentErrorsJson()).catch(() => {});
-});
-$('btn-download-errors').addEventListener('click', () => {
-  downloadJson('errors.json', currentErrorsJson());
-});
+for (const [id, action, filename, previewId, serialize] of [
+  ['btn-copy-suite', 'copy', 'recorded-flow.suite.json', 'suite-preview', currentSuiteJson],
+  ['btn-download-suite', 'download', 'recorded-flow.suite.json', 'suite-preview', currentSuiteJson],
+  ['btn-copy-errors', 'copy', 'errors.json', 'errors-preview', currentErrorsJson],
+  ['btn-download-errors', 'download', 'errors.json', 'errors-preview', currentErrorsJson],
+] as const) {
+  const trigger = $<HTMLButtonElement>(id);
+  trigger.addEventListener('click', () => {
+    const content = serialize();
+    $(previewId).textContent = content;
+    requestExport({ action, filename, content, trigger });
+  });
+}
 
 // Expose deterministic test hook for Playwright panel tests
 (window as unknown as Record<string, unknown>).__qaPanelTestApi = {

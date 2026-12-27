@@ -183,3 +183,20 @@ body {
 }
 
 .qa-empty { color: var(--hds-muted); font-size: 12px; margin: 0; }
+
+.qa-export-status { margin: 0; }
+.qa-export-status:not(:empty) { margin-bottom: 12px; }
+.qa-dialog {
+  width: min(650px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 16px;
+  border: 1px solid var(--hds-line);
+  border-radius: var(--hds-radius);
+  background: var(--hds-surface);
+  color: var(--hds-ink);
+}
+.qa-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.qa-dialog h2 { margin: 0 0 8px; font-size: 16px; }
+.qa-dialog p { margin: 0 0 12px; }
+.qa-dialog .qa-code { max-height: min(360px, 45vh); }
+.qa-dialog-actions { justify-content: flex-end; margin-top: 12px; }
