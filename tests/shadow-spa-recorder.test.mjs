@@ -210,11 +210,11 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
 
       // Install WebExtension runtime bridge (window.chrome on Chromium, window.browser on Firefox)
       await spaPage.evaluate(ns => {
-        const listeners = [];
+        const listeners = new Set();
         const captured = [];
         window.__capturedMessages = captured;
         window.__dispatchExtensionMessage = msg => {
-          for (const fn of listeners) fn(msg);
+          for (const fn of [...listeners]) fn(msg);
         };
         window[ns] = {
           runtime: {
@@ -223,7 +223,10 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
             },
             onMessage: {
               addListener(fn) {
-                listeners.push(fn);
+                listeners.add(fn);
+              },
+              removeListener(fn) {
+                listeners.delete(fn);
               },
             },
           },
@@ -237,7 +240,7 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
 
       // Start recording
       await spaPage.evaluate(() => {
-        window.__dispatchExtensionMessage({ type: 'qa:recorder-start' });
+        window.__dispatchExtensionMessage({ type: 'qa:recorder-start', includeDetails: true });
       });
 
       // 1. Type into Shadow DOM input linked via ShadowRoot-local <label for="promo-code"> and press Enter
@@ -322,6 +325,7 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
       // Open the real DevTools panel and stream all captured raw events into it
       const panelPage = await browser.newPage();
       await panelPage.goto(`${baseUrl}/ext/panel.html`);
+      await panelPage.locator('#include-details').check();
 
       await panelPage.evaluate(events => {
         const api = window.__qaPanelTestApi;
@@ -459,11 +463,11 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
       await page.goto(`http://127.0.0.1:${port}/start`);
 
       await page.evaluate(ns => {
-        const listeners = [];
+        const listeners = new Set();
         const captured = [];
         window.__capturedMessages = captured;
         window.__dispatchExtensionMessage = msg => {
-          for (const fn of listeners) fn(msg);
+          for (const fn of [...listeners]) fn(msg);
         };
         window[ns] = {
           runtime: {
@@ -472,7 +476,10 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
             },
             onMessage: {
               addListener(fn) {
-                listeners.push(fn);
+                listeners.add(fn);
+              },
+              removeListener(fn) {
+                listeners.delete(fn);
               },
             },
           },
@@ -483,7 +490,7 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
       await page.addScriptTag({ path: path.join(distDir, 'extension', 'page-route-tap.js') });
 
       await page.evaluate(() => {
-        window.__dispatchExtensionMessage({ type: 'qa:recorder-start' });
+        window.__dispatchExtensionMessage({ type: 'qa:recorder-start', includeDetails: true });
         history.pushState({}, '', '/items');
         history.pushState({}, '', '/items');
         history.replaceState({}, '', '/items?sort=asc');
@@ -500,6 +507,52 @@ for (const { name, launcher, distDir, namespace } of BROWSER_TARGETS) {
       );
 
       assert.deepEqual(paths, ['/start', '/items', '/items?sort=asc', '/items?sort=asc#top']);
+      await page.evaluate(() => {
+        window.__dispatchExtensionMessage({ type: 'qa:stop-all' });
+        window.__ihyeonQaStopRouteTap();
+      });
+      await page.addScriptTag({ path: path.join(distDir, 'extension', 'content-recorder.js') });
+      await page.addScriptTag({ path: path.join(distDir, 'extension', 'page-error-tap.js') });
+      const originalHooks = await page.evaluate(() => {
+        window.__captureBeforeStop = {
+          console: console.error,
+          history: history.pushState,
+          fetch: window.fetch,
+        };
+        window.__dispatchExtensionMessage({ type: 'qa:errors-start' });
+        window.__dispatchExtensionMessage({ type: 'qa:recorder-start' });
+        history.pushState({}, '', '/safe?name=SYNTHETIC_PRIVATE#SYNTHETIC_PRIVATE');
+        console.error('SYNTHETIC_PRIVATE');
+        return !!window.__ihyeonQaRecorderInstalled && !!window.__ihyeonQaErrorTap;
+      });
+      assert.equal(originalHooks, true);
+      await page.waitForFunction(() => window.__capturedMessages.some(m => m.type === 'qa:captured-error'));
+      const minimal = await page.evaluate(() => window.__capturedMessages.slice(4));
+      assert.ok(!JSON.stringify(minimal).includes('SYNTHETIC_PRIVATE'));
+      assert.equal(minimal.at(-1).error.type, 'console');
+      const afterStop = await page.evaluate(() => {
+        const beforeCount = window.__capturedMessages.length;
+        // Simulate the same stop calls used on disconnect by the background script.
+        window.__dispatchExtensionMessage({ type: 'qa:stop-all' });
+        window.__ihyeonQaErrorTap.stop();
+        history.pushState({}, '', '/after-stop');
+        console.error('SYNTHETIC_AFTER_STOP');
+        return {
+          beforeCount,
+          recorderRemoved: !window.__ihyeonQaRecorderInstalled,
+          errorTapRemoved: !window.__ihyeonQaErrorTap,
+          consoleRestored: window.__captureBeforeStop.console !== console.error,
+          historyRestored: window.__captureBeforeStop.history === history.pushState,
+          fetchRestored: window.__captureBeforeStop.fetch !== window.fetch,
+        };
+      });
+      assert.equal(afterStop.recorderRemoved, true);
+      assert.equal(afterStop.errorTapRemoved, true);
+      assert.equal(afterStop.consoleRestored, true);
+      assert.equal(afterStop.historyRestored, true);
+      assert.equal(afterStop.fetchRestored, true);
+      await page.waitForTimeout(50);
+      assert.equal(await page.evaluate(() => window.__capturedMessages.length), afterStop.beforeCount);
     } finally {
       await browser.close();
       server.close();

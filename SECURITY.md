@@ -1,12 +1,8 @@
 # Security Policy
 
-## Built-in Privacy & Minimal-Permission Safeguards
+- **Minimal permissions.** The extension uses `activeTab` and `scripting` only. The user clicks the extension toolbar action to grant temporary access to the active tab, then starts recording or error watching from DevTools. Stop and disconnect detach the listeners and restore hooks still owned by the extension.
+- **Local processing.** Steps and errors stay in bounded memory until the user copies or downloads JSON. The extension has no upload service or persistent storage permission.
+- **Minimal capture by default.** Route queries and fragments, field and selection values, page text, raw error messages, and stacks are excluded. Structural locators, route paths, error types, origins, and status codes can still be useful in review. Check paths and origins before sharing.
+- **Explicit detailed capture.** Enable detail mode only for approved test data. Passwords and recognized sensitive fields remain masked. Network capture omits request bodies, headers, and cookies. Turning off detail mode clears existing captures.
 
-- **No `<all_urls>` or permanent content scripts:** `manifest.json` requests only `activeTab`, `scripting`, and `storage`. Scripts are injected strictly on demand into the inspected tab when the user clicks **Start Recording** or **Watch Errors**.
-- **100% Local Processing:** Recorded steps and captured errors remain strictly in browser memory until exported locally as JSON.
-- **Automatic Sensitive Field Redaction:** Inputs with `type="password"`, sensitive `autocomplete` hints (`cc-number`, `one-time-code`, `current-password`), or secret-like names are automatically replaced with `***REDACTED***`.
-- **Sanitized Network Captures:** Request bodies, headers, cookies, and URL query strings are omitted from captured network errors by default.
-
-## Reporting a Vulnerability
-
-Please report vulnerabilities privately via [GitHub Security Advisories](https://github.com/hyeonse-swing/qa-devtools-extension/security/advisories/new).
+Please report security issues privately via [GitHub Security Advisories](https://github.com/hyeonse-swing/qa-devtools-extension/security/advisories/new).

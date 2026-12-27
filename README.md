@@ -4,11 +4,21 @@ Local-first Chrome / Arc / Edge / Firefox Manifest V3 DevTools extension providi
 
 - **Record Flow tab:** Record clicks, text/`<textarea>` inputs, `<select>` changes, checkbox/radio toggles, `Enter` submissions, open Shadow DOM interactions (`event.composedPath()`), dynamic SPA route navigations (`pushState` / `replaceState` / `popstate` / `hashchange`), and explicit element assertions (`assertVisible` / `assertText`) and export schema-valid `flow-qa/suite-1` JSON directly for `@ihyeon/flow-qa`.
 - **Errors tab:** Capture unhandled exceptions, promise rejections, `console.error`, and `fetch` 4xx/5xx failures on demand and export `browser-error-log/v1` JSON + `{ project, eventId }` references directly for `@ihyeon/error-to-test` and `qa.hyeonse.dev`.
-- **100% local & minimal permissions:** Only `activeTab`, `scripting`, and `storage` — zero `<all_urls>` background injection, zero cloud upload, automatic redaction of password/card inputs, bounded memory buffers (500 steps / 200 errors), bilingual EN/KO UI, and dark/light HDS-tokenized styling (`axe-core` WCAG 2.0 A/AA 0 violations on Chromium & Firefox).
+- **100% local & minimal permissions:** Only `activeTab` and `scripting` — zero `<all_urls>` background injection, zero cloud upload, automatic redaction of password/card inputs, bounded memory buffers (500 steps / 200 errors), bilingual EN/KO UI, and dark/light HDS-tokenized styling (`axe-core` WCAG 2.0 A/AA 0 violations on Chromium & Firefox).
 
 > 한국어 문서는 [README.ko.md](https://github.com/hyeonse-swing/qa-devtools-extension/blob/main/README.ko.md)를 참고하세요.
 
 ![@ihyeon QA DevTools Record Flow panel preview](https://raw.githubusercontent.com/hyeonse-swing/qa-devtools-extension/main/docs/store-screenshots/01-record-flow-en-light.png)
+
+## Grant access to the inspected tab
+
+On the webpage you want to inspect, click the extension icon in the browser toolbar or extensions menu. Close the popup, open the **@ihyeon QA** DevTools panel, and start recording or error watching. Opening DevTools alone does not grant access. If capture was denied, grant access again on a normal webpage. Navigation to another site revokes the prior grant.
+
+## Capture and sharing
+
+Minimal capture omits query strings, fragments, input and selection values, page text, error messages, and stacks. Suites retain route paths and structural locators. Errors retain types, site origins, and HTTP statuses. Review paths and origins before sharing, and substitute test data for redacted input placeholders before replay.
+
+For synthetic QA sessions that need source values, explicitly enable **Include detailed capture data** before recording. Passwords and recognized sensitive fields remain masked. Turning off detail mode clears existing captures. Stopping capture or closing the panel detaches listeners and page hooks.
 
 ## Install Locally (Load Unpacked)
 

@@ -38,8 +38,8 @@ export interface FlowQaSuiteDocument {
 export const REDACTED_VALUE = '***REDACTED***';
 export const MAX_RECORDED_STEPS = 500;
 
-function normalizePath(raw: string): string {
-  const trimmed = raw.trim();
+function normalizePath(raw: string, includeDetails: boolean): string {
+  const trimmed = (includeDetails ? raw : raw.split(/[?#]/, 1)[0]).trim();
   if (!trimmed) return '/';
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     try {
@@ -72,9 +72,18 @@ function clampBuffer<T>(items: T[], maxItems: number): T[] {
   return items.slice(items.length - cap);
 }
 
-function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent): void {
+function structuralLocator(target: ElementSnapshot): FlowQaLocator | null {
+  const value = target.structuralSelector ?? target.tagName;
+  if (!value || value.length > 1000 ||
+      !/^[a-z][a-z0-9-]*(?::nth-of-type\([1-9]\d*\))?(?: [a-z][a-z0-9-]*(?::nth-of-type\([1-9]\d*\))?)*$/i.test(value)) {
+    return null;
+  }
+  return { by: 'css', value };
+}
+
+function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent, includeDetails: boolean): void {
   if (ev.kind === 'navigate') {
-    const p = normalizePath(ev.path);
+    const p = normalizePath(ev.path, includeDetails);
     const prev = steps[steps.length - 1];
     if (prev && prev.type === 'open' && prev.path === p) return;
     steps.push({ type: 'open', path: p });
@@ -82,17 +91,17 @@ function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent): void 
   }
 
   if (ev.kind === 'assertUrl') {
-    steps.push({ type: 'assertUrl', expected: normalizePath(ev.path) });
+    steps.push({ type: 'assertUrl', expected: normalizePath(ev.path, includeDetails) });
     return;
   }
 
-  const locator = inferLocator(ev.target);
+  const locator = includeDetails ? inferLocator(ev.target) : structuralLocator(ev.target);
   if (!locator) return;
 
   if (ev.kind === 'click') {
     steps.push({ type: 'click', locator });
   } else if (ev.kind === 'fill' || ev.kind === 'select') {
-    const maskedValue = isSensitiveInput(ev.target) ? REDACTED_VALUE : ev.value;
+    const maskedValue = !includeDetails || isSensitiveInput(ev.target) ? REDACTED_VALUE : ev.value;
     const prev = steps[steps.length - 1];
     // Merge consecutive typing/fill/select events targeting the same input locator
     if (prev && prev.type === 'fill' && sameLocator(prev.locator, locator)) {
@@ -110,6 +119,10 @@ function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent): void 
   } else if (ev.kind === 'assertVisible') {
     steps.push({ type: 'assertVisible', locator, visible: ev.visible ?? true });
   } else if (ev.kind === 'assertText') {
+    if (!includeDetails) {
+      steps.push({ type: 'assertVisible', locator, visible: true });
+      return;
+    }
     const expected = ev.expected.trim();
     if (!expected) return;
     steps.push({ type: 'assertText', locator, expected, match: ev.match ?? 'contains' });
@@ -119,10 +132,11 @@ function appendNormalizedEvent(steps: FlowQaStep[], ev: RawRecordedEvent): void 
 export function normalizeRecordedSteps(
   events: readonly RawRecordedEvent[],
   maxSteps = MAX_RECORDED_STEPS,
+  includeDetails = false,
 ): FlowQaStep[] {
   const steps: FlowQaStep[] = [];
   for (const ev of events) {
-    appendNormalizedEvent(steps, ev);
+    appendNormalizedEvent(steps, ev, includeDetails);
   }
   return clampBuffer(steps, maxSteps);
 }
@@ -131,9 +145,10 @@ export function appendRecordedStep(
   existing: readonly FlowQaStep[],
   event: RawRecordedEvent,
   maxSteps = MAX_RECORDED_STEPS,
+  includeDetails = false,
 ): FlowQaStep[] {
   const next = existing.map(step => (step.type === 'fill' ? { ...step } : step));
-  appendNormalizedEvent(next, event);
+  appendNormalizedEvent(next, event, includeDetails);
   return clampBuffer(next, maxSteps);
 }
 

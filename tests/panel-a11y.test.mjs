@@ -42,7 +42,11 @@ for (const { name, launcher, distDir } of BROWSER_TARGETS) {
 
     try {
       const page = await browser.newPage();
+      await page.goto(`http://127.0.0.1:${port}/popup.html`);
+      assert.match(await page.locator('body').innerText(), /toolbar click grants temporary access/);
+      assert.match(await page.locator('[lang="ko"]').innerText(), /임시 접근 권한/);
       await page.goto(`http://127.0.0.1:${port}/panel.html`);
+      assert.match(await page.locator('#permission-note').innerText(), /click the extension icon/);
 
       // Verify bundled PNG icons decode cleanly in browser engine
       const iconDims = await page.evaluate(async () => {
@@ -84,6 +88,13 @@ for (const { name, launcher, distDir } of BROWSER_TARGETS) {
       const errorsJson = await page.evaluate(() => JSON.parse(window.__qaPanelTestApi.getErrorsJson()));
       assert.equal(errorsJson.schemaVersion, 1);
       assert.equal(errorsJson.events.length, 2);
+      assert.ok(!JSON.stringify(suiteJson).includes('Verified return'));
+      assert.ok(!JSON.stringify(errorsJson).includes('Cannot read price'));
+      await page.locator('#include-details').check();
+      await page.evaluate(() => window.__qaPanelTestApi.pushCapturedError({ type: 'console', message: 'SYNTHETIC_DETAIL' }));
+      assert.match(await page.evaluate(() => window.__qaPanelTestApi.getErrorsJson()), /SYNTHETIC_DETAIL/);
+      await page.locator('#include-details').uncheck();
+      assert.equal((await page.evaluate(() => JSON.parse(window.__qaPanelTestApi.getErrorsJson()))).events.length, 0);
 
       const axeSource = await readFile(path.join(repoRoot, 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
       await page.addScriptTag({ content: axeSource });
@@ -104,6 +115,7 @@ for (const { name, launcher, distDir } of BROWSER_TARGETS) {
 
       // Switch to Korean + Dark mode - Record tab
       await page.click('#lang-ko');
+      assert.match(await page.locator('#permission-note').innerText(), /확장 아이콘/);
       await page.click('#theme-toggle');
       await assertZeroViolations('Dark Record KO');
 

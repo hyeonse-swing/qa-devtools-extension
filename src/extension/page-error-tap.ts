@@ -1,87 +1,102 @@
 (() => {
+  const key = '__ihyeonQaErrorTap';
   const win = window as unknown as Record<string, unknown>;
-  if (win.__ihyeonQaErrorTapInstalled) return;
-  win.__ihyeonQaErrorTapInstalled = true;
+  if (win[key]) return;
+  const lifetime = new AbortController();
+  let includeDetails = false;
+  const options = { signal: lifetime.signal };
 
   function postError(payload: Record<string, unknown>) {
+    if (lifetime.signal.aborted) return;
     try {
-      window.postMessage({ __ihyeonQaTap: true, payload }, '*');
+      window.postMessage({
+        __ihyeonQaTap: true,
+        payload: {
+          ...payload,
+          pageUrl: includeDetails ? location.origin + location.pathname : location.origin,
+        },
+      }, location.origin === 'null' ? '*' : location.origin);
     } catch {
-      // Ignore postMessage failure
+      // Keep errors in the inspected page independent of capture.
     }
   }
 
   window.addEventListener('error', ev => {
-    const err = ev.error as Error | undefined;
-    postError({
-      type: 'javascript',
-      message: err?.message || ev.message || 'Unhandled script error',
-      stack: err?.stack,
-      pageUrl: location.href,
-      occurredAt: new Date().toISOString(),
-    });
-  });
+    if (includeDetails) {
+      postError({ type: 'javascript', message: ev.error?.message || ev.message, stack: ev.error?.stack });
+    } else {
+      postError({ type: 'javascript' });
+    }
+  }, options);
 
   window.addEventListener('unhandledrejection', ev => {
-    const reason = ev.reason;
-    const message = reason instanceof Error ? reason.message : String(reason ?? 'Unhandled promise rejection');
-    const stack = reason instanceof Error ? reason.stack : undefined;
-    postError({
-      type: 'promise',
-      message,
-      stack,
-      pageUrl: location.href,
-      occurredAt: new Date().toISOString(),
-    });
-  });
-
-  const originalConsoleError = console.error.bind(console);
-  console.error = (...args: unknown[]) => {
-    try {
-      const text = args.map(a => (a instanceof Error ? a.message : typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+    if (includeDetails) {
+      const reason = ev.reason;
       postError({
-        type: 'console',
-        message: text || 'console.error called',
-        pageUrl: location.href,
-        occurredAt: new Date().toISOString(),
+        type: 'promise',
+        message: reason instanceof Error ? reason.message : String(reason ?? 'Unhandled promise rejection'),
+        stack: reason instanceof Error ? reason.stack : undefined,
       });
-    } catch {
-      // Never disrupt host app logging
+    } else {
+      postError({ type: 'promise' });
     }
-    return originalConsoleError(...args);
-  };
+  }, options);
 
-  if (typeof window.fetch === 'function') {
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const requestUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  const originalConsoleError = console.error;
+  const wrappedConsoleError = (...args: unknown[]) => {
+    if (!lifetime.signal.aborted) {
       try {
-        const res = await originalFetch(input, init);
-        if (res.status >= 400) {
-          // Intentionally omit request bodies, headers, and cookies
-          postError({
-            type: 'network',
-            message: `${method} ${requestUrl.split('?')[0]} failed (${res.status})`,
-            statusCode: res.status,
-            method,
-            requestUrl,
-            pageUrl: location.href,
-            occurredAt: new Date().toISOString(),
-          });
-        }
-        return res;
-      } catch (err) {
-        postError({
-          type: 'network',
-          message: `${method} ${requestUrl.split('?')[0]} network error: ${err instanceof Error ? err.message : String(err)}`,
-          method,
-          requestUrl,
-          pageUrl: location.href,
-          occurredAt: new Date().toISOString(),
-        });
-        throw err;
+        const message = includeDetails
+          ? args.map(value => value instanceof Error ? value.message : typeof value === 'string' ? value : '[object]').join(' ')
+          : undefined;
+        postError({ type: 'console', message });
+      } catch {
+        // Logging on the inspected page remains available if collection fails.
       }
-    };
+    }
+    return originalConsoleError.apply(console, args);
+  };
+  console.error = wrappedConsoleError;
+
+  const originalFetch = window.fetch;
+
+  function reportFetch(input: RequestInfo | URL, init: RequestInit | undefined, statusCode?: number) {
+    if (lifetime.signal.aborted) return;
+    try {
+      const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const url = new URL(raw, location.href);
+      const requestUrl = includeDetails ? url.origin + url.pathname : url.origin;
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+      postError({ type: 'network', method, requestUrl, statusCode });
+    } catch {
+      postError({ type: 'network', statusCode });
+    }
   }
+
+  const wrappedFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      const response = await originalFetch.call(window, input, init);
+      if (response.status >= 400) reportFetch(input, init, response.status);
+      return response;
+    } catch (error) {
+      reportFetch(input, init);
+      throw error;
+    }
+  };
+  if (typeof originalFetch === 'function') window.fetch = wrappedFetch;
+
+  function stop() {
+    lifetime.abort();
+    if (console.error === wrappedConsoleError) console.error = originalConsoleError;
+    if (window.fetch === wrappedFetch) window.fetch = originalFetch;
+    delete win[key];
+  }
+
+  win[key] = {
+    configure(details: boolean) {
+      includeDetails = details === true;
+    },
+    stop,
+  };
+  window.addEventListener('pagehide', stop, { once: true, signal: lifetime.signal });
 })();

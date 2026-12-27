@@ -75,7 +75,7 @@ test('normalizeRecordedSteps merges consecutive fills and masks sensitive inputs
     { kind: 'navigate', path: 'http://127.0.0.1:4173/dashboard?tab=overview#summary' },
     { kind: 'navigate', path: '/dashboard?tab=overview#summary' },
     { kind: 'assertText', target: { tagName: 'h1', testId: 'welcome' }, expected: 'Welcome', match: 'contains' },
-  ]);
+  ], MAX_RECORDED_STEPS, true);
 
   assert.equal(steps.length, 6);
   assert.deepEqual(steps[0], { type: 'open', path: '/login' });
@@ -101,7 +101,7 @@ test('normalizeRecordedSteps handles select, press Enter -> act, assertUrl expec
     { kind: 'click', target: { tagName: 'input', inputType: 'checkbox', labelText: 'Accept Terms' } },
     { kind: 'press', target: { tagName: 'input', testId: 'coupon-input' }, key: 'Enter' },
     { kind: 'assertUrl', path: 'https://demo.example.com/checkout/done?ok=1' },
-  ]);
+  ], MAX_RECORDED_STEPS, true);
 
   assert.deepEqual(steps, [
     { type: 'open', path: '/checkout' },
@@ -120,7 +120,7 @@ test('normalizeRecordedSteps handles select, press Enter -> act, assertUrl expec
     buffered = appendRecordedStep(buffered, {
       kind: 'click',
       target: { tagName: 'button', testId: `step-${i}` },
-    });
+    }, MAX_RECORDED_STEPS, true);
   }
   assert.equal(buffered.length, MAX_RECORDED_STEPS);
   assert.deepEqual(buffered[0], { type: 'click', locator: { by: 'testId', value: 'step-36' } });
@@ -156,7 +156,7 @@ test('error normalization strips query params and formats browser-error-log/v1 e
       method: 'post',
       statusCode: 503,
     },
-    { project: 'return-desk', eventId: 'evt_503_1' },
+    { project: 'return-desk', eventId: 'evt_503_1', includeDetails: true },
   );
 
   assert.equal(ev.schemaVersion, 1);
@@ -164,7 +164,7 @@ test('error normalization strips query params and formats browser-error-log/v1 e
   assert.equal(ev.page, 'https://demo.example.com/returns/RET-2421');
   assert.equal(ev.network?.url, 'https://demo.example.com/api/returns/RET-2421/approve');
   assert.equal(ev.network?.status, 503);
-  assert.equal(ev.sdkVersion, '0.1.2-devtools');
+  assert.equal(ev.sdkVersion, '0.1.3-devtools');
 
   const exp = buildErrorLogExport([ev]);
   assert.equal(exp.schemaVersion, 1);
@@ -198,7 +198,7 @@ test('Chromium & Firefox MV3 manifests enforce minimal permissions, gecko metada
     assert.equal(manifest.version, pkg.version, `${label}: version`);
     assert.equal(manifest.host_permissions, undefined, `${label}: no host_permissions`);
     assert.equal(manifest.content_scripts, undefined, `${label}: no static content_scripts`);
-    assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage'], `${label}: permissions`);
+    assert.deepEqual(manifest.permissions, ['activeTab', 'scripting'], `${label}: permissions`);
     assert.deepEqual(manifest.icons, expectedIcons, `${label}: icons`);
     assert.deepEqual(manifest.action.default_icon, expectedIcons, `${label}: action.default_icon`);
 
@@ -251,4 +251,27 @@ test('Chromium & Firefox MV3 manifests enforce minimal permissions, gecko metada
       strict_min_version: '128.0',
     },
   });
+});
+
+test('default exports exclude captured inputs, text, query and hash, and error details', () => {
+  const marker = 'SYNTHETIC_PRIVATE_DATA';
+  const steps = normalizeRecordedSteps([
+    { kind: 'navigate', path: '/orders?data=' + marker + '#' + marker },
+    { kind: 'fill', target: { tagName: 'input', testId: marker }, value: marker },
+    { kind: 'assertText', target: { tagName: 'h1', text: marker }, expected: marker },
+  ]);
+  assert.deepEqual(steps, [
+    { type: 'open', path: '/orders' },
+    { type: 'fill', locator: { by: 'css', value: 'input' }, value: REDACTED_VALUE },
+    { type: 'assertVisible', locator: { by: 'css', value: 'h1' }, visible: true },
+  ]);
+  const capture = {
+    type: 'network', message: marker, stack: marker, pageUrl: 'https://example.test/' + marker,
+    requestUrl: 'https://example.test/' + marker + '?q=' + marker, method: 'GET', statusCode: 503,
+  };
+  const preview = buildErrorLogExport([normalizeCapturedError(capture, { project: 'synthetic' })]);
+  assert.equal(preview.events[0].page, 'https://example.test/');
+  assert.equal(preview.events[0].network.status, 503);
+  assert.ok(!JSON.stringify(preview).includes(marker));
+  assert.equal(normalizeCapturedError(capture, { project: 'synthetic', includeDetails: true }).message, marker);
 });

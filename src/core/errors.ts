@@ -53,20 +53,24 @@ export const MAX_CAPTURED_ERRORS = 200;
 
 let captureSequence = 0;
 
-function sanitizeUrl(raw: string | undefined): string {
-  if (!raw) return 'http://127.0.0.1/';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+const ERROR_TYPES = new Set<BrowserErrorType>(['javascript', 'promise', 'console', 'http', 'network', 'resource']);
+
+function sanitizeUrl(raw: string | undefined, includeDetails: boolean): string {
   try {
-    const u = new URL(raw);
-    // Strip credentials and query parameters by default to avoid accidental token leakage
-    return `${u.origin}${u.pathname}`;
+    const url = new URL(raw ?? '');
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      return `${url.origin}${includeDetails ? url.pathname : '/'}`;
+    }
   } catch {
-    return raw.split('?')[0].slice(0, 240);
+    // Relative and malformed URL values do not enter the export.
   }
+  return 'http://127.0.0.1/';
 }
 
 export function normalizeCapturedError(
   raw: CapturedErrorInput,
-  options: { project: string; environment?: string; release?: string; eventId?: string; viewId?: string },
+  options: { project: string; environment?: string; release?: string; eventId?: string; viewId?: string; includeDetails?: boolean },
 ): BrowserErrorEventV1 {
   captureSequence += 1;
   const eventId =
@@ -74,10 +78,13 @@ export function normalizeCapturedError(
     `evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
   const hasNetwork = Boolean(raw.requestUrl || raw.method || typeof raw.statusCode === 'number');
+  const includeDetails = options.includeDetails === true;
+  const type = ERROR_TYPES.has(raw.type) ? raw.type : 'javascript';
+  const method = typeof raw.method === 'string' ? raw.method.toUpperCase() : 'GET';
   const resolvedType: BrowserErrorType =
-    raw.type === 'network' && typeof raw.statusCode === 'number' && raw.statusCode >= 400
+    type === 'network' && typeof raw.statusCode === 'number' && raw.statusCode >= 400
       ? 'http'
-      : raw.type;
+      : type;
 
   return {
     schemaVersion: 1,
@@ -85,21 +92,24 @@ export function normalizeCapturedError(
     project: options.project.trim() || 'devtools-capture',
     environment: options.environment?.trim() || 'local',
     release: options.release?.trim() || '0.0.0-devtools',
-    sdkVersion: '0.1.2-devtools',
-    occurredAt: raw.occurredAt ?? new Date().toISOString(),
+    sdkVersion: '0.1.3-devtools',
+    occurredAt: new Date().toISOString(),
     viewId: options.viewId?.trim() || 'devtools-view-1',
-    sequence: raw.sequence ?? captureSequence,
-    elapsedMs: raw.elapsedMs ?? 0,
+    sequence: captureSequence,
+    elapsedMs: 0,
     type: resolvedType,
-    message: raw.message.trim().slice(0, 1000) || 'Unknown browser error',
-    page: sanitizeUrl(raw.pageUrl),
+    message: includeDetails && typeof raw.message === 'string' && raw.message.trim()
+      ? raw.message.trim().slice(0, 1000)
+      : `Browser error (${resolvedType})`,
+    page: sanitizeUrl(raw.pageUrl, includeDetails),
     runtime: 'browser',
-    ...(raw.stack?.trim() ? { stack: raw.stack.trim().slice(0, 4000) } : {}),
+    ...(includeDetails && typeof raw.stack === 'string' && raw.stack.trim()
+      ? { stack: raw.stack.trim().slice(0, 4000) } : {}),
     ...(hasNetwork
       ? {
           network: {
-            method: (raw.method ?? 'GET').toUpperCase(),
-            url: sanitizeUrl(raw.requestUrl ?? raw.pageUrl),
+            method: SAFE_METHODS.has(method) ? method : 'GET',
+            url: sanitizeUrl(raw.requestUrl ?? raw.pageUrl, includeDetails),
             ...(typeof raw.statusCode === 'number' && Number.isFinite(raw.statusCode)
               ? { status: raw.statusCode }
               : {}),

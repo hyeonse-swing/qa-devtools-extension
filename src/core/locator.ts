@@ -16,6 +16,7 @@ export interface ElementSnapshot {
   nameAttr?: string | null;
   autocomplete?: string | null;
   cssSelector?: string | null;
+  structuralSelector?: string | null;
 }
 
 const SENSITIVE_LONG_RE = /(?:password|passwd|secret|token|credit)/i;
@@ -47,9 +48,9 @@ export function isSensitiveInput(snapshot: ElementSnapshot): boolean {
   if (ac && SENSITIVE_AUTOCOMPLETE_RE.test(ac)) return true;
   const nameAttr = clean(snapshot.nameAttr);
   if (nameAttr && matchesSensitiveName(nameAttr)) return true;
-  const label = clean(snapshot.labelText) || clean(snapshot.ariaLabel) || clean(snapshot.placeholder);
-  if (label && matchesSensitiveName(label)) return true;
-  return false;
+  return [snapshot.labelText, snapshot.ariaLabel, snapshot.placeholder].some(
+    value => matchesSensitiveName(clean(value)),
+  );
 }
 
 export function inferLocator(snapshot: ElementSnapshot): FlowQaLocator | null {

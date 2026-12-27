@@ -21,6 +21,10 @@ type Locale = 'en' | 'ko';
 const COPY = {
   en: {
     privacy: '100% Local',
+    includeDetails: 'Include detailed capture data',
+    privacyNote: 'Off by default. Detailed capture includes page text, URLs, input values, messages, and stacks. Use synthetic data. Turning it off clears captures.',
+    permissionNote: 'On the inspected tab, click the extension icon in the browser toolbar to grant temporary access. Then start capture here.',
+    captureUnavailable: 'This tab could not be accessed. Use a normal webpage and click the extension icon in the browser toolbar, then start capture again.',
     tabRecord: 'Record Flow',
     tabErrors: 'Errors',
     startRec: 'Start Recording',
@@ -47,6 +51,10 @@ const COPY = {
   },
   ko: {
     privacy: '100% 로컬 처리',
+    includeDetails: '상세 데이터 기록',
+    privacyNote: '기본으로 꺼져 있습니다. 상세 기록에는 화면 문구, 주소, 입력값, 오류 메시지와 스택이 담깁니다. 합성 데이터로만 사용하세요. 끄면 기록을 지웁니다.',
+    permissionNote: '검사할 탭에서 브라우저 도구 모음의 확장 아이콘을 눌러 임시 접근을 허용한 뒤 여기서 기록을 시작하세요.',
+    captureUnavailable: '이 탭에 접근할 수 없습니다. 일반 웹페이지에서 브라우저 도구 모음의 확장 아이콘을 누른 뒤 기록을 다시 시작하세요.',
     tabRecord: '플로우 녹화',
     tabErrors: '오류 인스펙터',
     startRec: '녹화 시작',
@@ -78,6 +86,10 @@ let darkTheme = false;
 let recording = false;
 let picking = false;
 let watchingErrors = false;
+let includeDetails = false;
+let captureUnavailable = false;
+let heartbeat: ReturnType<typeof setInterval> | null = null;
+let connected = true;
 let steps: FlowQaStep[] = [];
 let errors: BrowserErrorEventV1[] = [];
 
@@ -94,21 +106,34 @@ const inspectedTabId =
 
 if (port && typeof inspectedTabId === 'number') {
   port.postMessage({ type: 'init', tabId: inspectedTabId });
+  port.onDisconnect.addListener(() => {
+    connected = false;
+    recording = picking = watchingErrors = false;
+    captureUnavailable = true;
+    render();
+  });
+  window.addEventListener('pagehide', () => {
+    if (connected) port.disconnect();
+  }, { once: true });
   port.onMessage.addListener((msg: any) => {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'qa:recorded-event' && msg.event) {
+    if (msg.type === 'qa:recorded-event' && msg.event && (recording || picking)) {
       pushRawEvent(msg.event as RawRecordedEvent);
     } else if (msg.type === 'qa:picker-done') {
       picking = false;
       render();
-    } else if (msg.type === 'qa:captured-error' && msg.error) {
+    } else if (msg.type === 'qa:captured-error' && msg.error && watchingErrors) {
       pushCapturedError(msg.error as CapturedErrorInput);
+    } else if (msg.type === 'qa:capture-unavailable') {
+      recording = picking = watchingErrors = false;
+      captureUnavailable = true;
+      render();
     }
   });
 }
 
 function pushRawEvent(event: RawRecordedEvent) {
-  const nextSteps = appendRecordedStep(steps, event, MAX_RECORDED_STEPS);
+  const nextSteps = appendRecordedStep(steps, event, MAX_RECORDED_STEPS, includeDetails);
   if (nextSteps.length === steps.length && nextSteps.every((step, i) => step === steps[i])) {
     return;
   }
@@ -117,15 +142,15 @@ function pushRawEvent(event: RawRecordedEvent) {
 }
 
 function pushCapturedError(raw: CapturedErrorInput) {
-  const project = $<HTMLInputElement>('input-project').value || 'devtools-capture';
-  errors = appendCapturedError(errors, normalizeCapturedError(raw, { project }), MAX_CAPTURED_ERRORS);
+  const project = includeDetails ? $<HTMLInputElement>('input-project').value : 'devtools-capture';
+  errors = appendCapturedError(errors, normalizeCapturedError(raw, { project, includeDetails }), MAX_CAPTURED_ERRORS);
   render();
 }
 
 function currentSuiteJson(): string {
   const suite = buildFlowQaSuite({
-    suiteId: $<HTMLInputElement>('input-suite-id').value,
-    caseTitle: $<HTMLInputElement>('input-case-title').value,
+    suiteId: includeDetails ? $<HTMLInputElement>('input-suite-id').value : undefined,
+    caseTitle: includeDetails ? $<HTMLInputElement>('input-case-title').value : undefined,
     steps,
   });
   return `${JSON.stringify(suite, null, 2)}\n`;
@@ -151,6 +176,31 @@ function render() {
   document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light';
 
   $('privacy-badge').textContent = t.privacy;
+  $('include-details-label').textContent = t.includeDetails;
+  $('capture-privacy-note').textContent = t.privacyNote;
+  $('permission-note').textContent = t.permissionNote;
+  $('capture-unavailable').hidden = !captureUnavailable;
+  $('capture-unavailable').textContent = captureUnavailable ? t.captureUnavailable : '';
+  const capturing = recording || picking || watchingErrors;
+  if (port && connected && capturing && heartbeat === null) {
+    heartbeat = setInterval(() => {
+      try {
+        port.postMessage({ type: 'capture-heartbeat' });
+      } catch {
+        // The disconnect handler resets the capture controls.
+      }
+    }, 15_000);
+  } else if ((!capturing || !connected) && heartbeat !== null) {
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
+  $<HTMLInputElement>('include-details').disabled = capturing;
+  for (const id of ['btn-record', 'btn-pick-assert', 'btn-watch-errors']) {
+    $<HTMLButtonElement>(id).disabled = Boolean(port) && !connected;
+  }
+  for (const id of ['input-suite-id', 'input-case-title', 'input-project']) {
+    $<HTMLInputElement>(id).disabled = !includeDetails;
+  }
   $('tab-record').textContent = t.tabRecord;
   $('tab-errors').innerHTML = `${t.tabErrors} (<span id="error-count">${errors.length}</span>)`;
   $('lang-en').setAttribute('aria-pressed', String(locale === 'en'));
@@ -294,18 +344,30 @@ $('lang-en').addEventListener('click', () => { locale = 'en'; render(); });
 $('lang-ko').addEventListener('click', () => { locale = 'ko'; render(); });
 $('theme-toggle').addEventListener('click', () => { darkTheme = !darkTheme; render(); });
 
+$('include-details').addEventListener('change', () => {
+  includeDetails = $<HTMLInputElement>('include-details').checked;
+  if (!includeDetails) {
+    steps = [];
+    errors = [];
+  }
+  render();
+});
+
 $('btn-record').addEventListener('click', () => {
   recording = !recording;
+  if (!recording) picking = false;
+  captureUnavailable = false;
   if (port && typeof inspectedTabId === 'number') {
-    port.postMessage({ type: recording ? 'start-recording' : 'stop-recording', tabId: inspectedTabId });
+    port.postMessage({ type: recording ? 'start-recording' : 'stop-recording', includeDetails });
   }
   render();
 });
 
 $('btn-pick-assert').addEventListener('click', () => {
   picking = !picking;
+  captureUnavailable = false;
   if (port && typeof inspectedTabId === 'number') {
-    port.postMessage({ type: 'toggle-assertion-picker', enabled: picking, tabId: inspectedTabId });
+    port.postMessage({ type: 'toggle-assertion-picker', enabled: picking, includeDetails });
   }
   render();
 });
@@ -329,14 +391,14 @@ $('btn-copy-suite').addEventListener('click', async () => {
 });
 
 $('btn-download-suite').addEventListener('click', () => {
-  const id = $<HTMLInputElement>('input-suite-id').value.trim() || 'recorded-flow';
-  downloadJson(`${id}.suite.json`, currentSuiteJson());
+  downloadJson('recorded-flow.suite.json', currentSuiteJson());
 });
 
 $('btn-watch-errors').addEventListener('click', () => {
   watchingErrors = !watchingErrors;
+  captureUnavailable = false;
   if (port && typeof inspectedTabId === 'number') {
-    port.postMessage({ type: watchingErrors ? 'start-error-watch' : 'stop-error-watch', tabId: inspectedTabId });
+    port.postMessage({ type: watchingErrors ? 'start-error-watch' : 'stop-error-watch', includeDetails });
   }
   render();
 });

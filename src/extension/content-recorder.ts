@@ -10,6 +10,11 @@
   let recording = false;
   let pickingAssertion = false;
   let watchingErrors = false;
+  let includeRecorderDetails = false;
+  let includeErrorDetails = false;
+  let recorderListeners: AbortController | null = null;
+  let errorListener: AbortController | null = null;
+  let routeTimer: ReturnType<typeof setTimeout> | null = null;
 
   const INTERACTIVE_SELECTOR =
     'button, a, input, select, textarea, summary, [data-testid], [data-test-id], [role]:not([role="presentation"]):not([role="none"])';
@@ -26,7 +31,7 @@
   ]);
 
   function currentRoutePath(): string {
-    return `${location.pathname}${location.search}${location.hash}`;
+    return includeRecorderDetails ? `${location.pathname}${location.search}${location.hash}` : location.pathname;
   }
 
   let lastPath = currentRoutePath();
@@ -256,10 +261,31 @@
     return chain.join(' ');
   }
 
+  function buildStructuralSelector(element: Element): string {
+    const parts: string[] = [];
+    let current: Element | null = element;
+    while (current && parts.length < 32) {
+      const tag = current.localName;
+      let index = 1;
+      let sibling = current.previousElementSibling;
+      while (sibling) {
+        if (sibling.localName === tag) index += 1;
+        sibling = sibling.previousElementSibling;
+      }
+      parts.unshift(`${tag}:nth-of-type(${index})`);
+      const root = current.getRootNode();
+      current = current.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+    }
+    return parts.join(' ');
+  }
+
   function snapshotElement(el: Element | null) {
     if (!el) return null;
     const htmlEl = el as HTMLElement;
     const tagName = htmlEl.tagName.toLowerCase();
+    if (!includeRecorderDetails) {
+      return { tagName, structuralSelector: buildStructuralSelector(el), text: undefined };
+    }
     const labelText = resolveLabelText(htmlEl);
     const rawText =
       tagName === 'select' || tagName === 'input' || tagName === 'textarea'
@@ -282,7 +308,7 @@
 
   function emit(msg: unknown) {
     try {
-      extApi?.runtime?.sendMessage?.(msg);
+      Promise.resolve(extApi?.runtime?.sendMessage?.(msg)).catch(() => {});
     } catch {
       // Extension context may have reloaded
     }
@@ -300,149 +326,226 @@
     }
   }
 
-  function patchHistoryMethod(method: 'pushState' | 'replaceState') {
+  function patchHistoryMethod(method: 'pushState' | 'replaceState', signal: AbortSignal) {
     const original = history[method];
     if (typeof original !== 'function') return;
-    history[method] = function patchedHistoryMethod(
+    const wrapped = function patchedHistoryMethod(
       this: History,
       ...args: Parameters<History['pushState']>
     ) {
       const result = original.apply(this, args);
-      checkRoute();
+      if (!signal.aborted) checkRoute();
       return result;
     } as History[typeof method];
+    history[method] = wrapped;
+    signal.addEventListener('abort', () => {
+      if (history[method] === wrapped) history[method] = original;
+    }, { once: true });
   }
 
-  patchHistoryMethod('pushState');
-  patchHistoryMethod('replaceState');
-  window.addEventListener('popstate', checkRoute);
-  window.addEventListener('hashchange', checkRoute);
+  function scheduleRouteCheck() {
+    if (routeTimer !== null) clearTimeout(routeTimer);
+    routeTimer = setTimeout(() => {
+      routeTimer = null;
+      checkRoute();
+    }, 50);
+  }
 
-  document.addEventListener(
-    'click',
-    ev => {
-      if (!recording && !pickingAssertion) return;
-      const target = resolveClickTarget(ev, pickingAssertion);
-      const snap = snapshotElement(target);
-      if (!snap) return;
+  function attachRecorderListeners(signal: AbortSignal) {
+    patchHistoryMethod('pushState', signal);
+    patchHistoryMethod('replaceState', signal);
+    window.addEventListener('popstate', checkRoute, { signal });
+    window.addEventListener('hashchange', checkRoute, { signal });
+    window.addEventListener('message', ev => {
+      if (ev.source === window && ev.data?.__ihyeonQaRouteChange === true) checkRoute();
+    }, { signal });
 
-      if (!pickingAssertion && isLabelForwardingToToggleControl(ev)) {
-        // Browser will synthesize a click on the associated checkbox/radio control
-        return;
-      }
+    document.addEventListener(
+      'click',
+      ev => {
+        if (!recording && !pickingAssertion) return;
+        const target = resolveClickTarget(ev, pickingAssertion);
+        const snap = snapshotElement(target);
+        if (!snap) return;
 
-      if (pickingAssertion) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        pickingAssertion = false;
-        const text = snap.text;
-        emit({
-          type: 'qa:recorded-event',
-          event: text
-            ? { kind: 'assertText', target: snap, expected: text, match: 'contains', timestamp: Date.now() }
-            : { kind: 'assertVisible', target: snap, visible: true, timestamp: Date.now() },
-        });
-        emit({ type: 'qa:picker-done' });
-        return;
-      }
+        if (!pickingAssertion && isLabelForwardingToToggleControl(ev)) {
+          // Browser will synthesize a click on the associated checkbox/radio control
+          return;
+        }
 
-      if (snap.tagName === 'select' || snap.tagName === 'option') {
-        // Native <select> interactions are recorded cleanly via the change event
-        return;
-      }
+        if (pickingAssertion) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          pickingAssertion = false;
+          const text = snap.text;
+          emit({
+            type: 'qa:recorded-event',
+            event: text
+              ? { kind: 'assertText', target: snap, expected: text, match: 'contains', timestamp: Date.now() }
+              : { kind: 'assertVisible', target: snap, visible: true, timestamp: Date.now() },
+          });
+          emit({ type: 'qa:picker-done' });
+          updateListeners();
+          return;
+        }
 
-      emit({ type: 'qa:recorded-event', event: { kind: 'click', target: snap, timestamp: Date.now() } });
-      setTimeout(checkRoute, 50);
-    },
-    true,
-  );
+        if (snap.tagName === 'select' || snap.tagName === 'option') {
+          // Native <select> interactions are recorded cleanly via the change event
+          return;
+        }
 
-  document.addEventListener(
-    'input',
-    ev => {
-      if (!recording) return;
-      const selectEl = resolveSelectTarget(ev);
-      if (selectEl) {
-        // <select> fires composed `input` across Shadow DOM boundaries (`change` is non-composed)
+        emit({ type: 'qa:recorded-event', event: { kind: 'click', target: snap, timestamp: Date.now() } });
+        scheduleRouteCheck();
+      },
+      { capture: true, signal },
+    );
+
+    document.addEventListener(
+      'input',
+      ev => {
+        if (!recording) return;
+        const selectEl = resolveSelectTarget(ev);
+        if (selectEl) {
+          // <select> fires composed `input` across Shadow DOM boundaries (`change` is non-composed)
+          const snap = snapshotElement(selectEl);
+          if (!snap) return;
+          emit({
+            type: 'qa:recorded-event',
+            event: { kind: 'select', target: snap, value: includeRecorderDetails ? selectEl.value : '', timestamp: Date.now() },
+          });
+          return;
+        }
+        const el = resolveInputTarget(ev);
+        if (!el) return;
+        const snap = snapshotElement(el);
+        if (!snap) return;
+        emit({ type: 'qa:recorded-event', event: { kind: 'fill', target: snap, value: includeRecorderDetails && !(el instanceof HTMLInputElement && el.type === 'password') ? el.value : '', timestamp: Date.now() } });
+      },
+      { capture: true, signal },
+    );
+
+    document.addEventListener(
+      'change',
+      ev => {
+        if (!recording) return;
+        const selectEl = resolveSelectTarget(ev);
+        if (!selectEl) return;
         const snap = snapshotElement(selectEl);
         if (!snap) return;
         emit({
           type: 'qa:recorded-event',
-          event: { kind: 'select', target: snap, value: selectEl.value, timestamp: Date.now() },
+          event: { kind: 'select', target: snap, value: includeRecorderDetails ? selectEl.value : '', timestamp: Date.now() },
         });
-        return;
-      }
-      const el = resolveInputTarget(ev);
-      if (!el) return;
-      const snap = snapshotElement(el);
-      if (!snap) return;
-      emit({ type: 'qa:recorded-event', event: { kind: 'fill', target: snap, value: el.value, timestamp: Date.now() } });
-    },
-    true,
-  );
+      },
+      { capture: true, signal },
+    );
 
-  document.addEventListener(
-    'change',
-    ev => {
-      if (!recording) return;
-      const selectEl = resolveSelectTarget(ev);
-      if (!selectEl) return;
-      const snap = snapshotElement(selectEl);
-      if (!snap) return;
-      emit({
-        type: 'qa:recorded-event',
-        event: { kind: 'select', target: snap, value: selectEl.value, timestamp: Date.now() },
-      });
-    },
-    true,
-  );
+    document.addEventListener(
+      'keydown',
+      ev => {
+        if (!recording || pickingAssertion) return;
+        if (ev.key !== 'Enter' || ev.isComposing || ev.repeat) return;
+        if (ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        const el = resolveInputTarget(ev);
+        if (!el || el.tagName.toLowerCase() !== 'input') return;
+        const snap = snapshotElement(el);
+        if (!snap) return;
+        emit({
+          type: 'qa:recorded-event',
+          event: { kind: 'press', target: snap, key: 'Enter', timestamp: Date.now() },
+        });
+        scheduleRouteCheck();
+      },
+      { capture: true, signal },
+    );
 
-  document.addEventListener(
-    'keydown',
-    ev => {
-      if (!recording || pickingAssertion) return;
-      if (ev.key !== 'Enter' || ev.isComposing || ev.repeat) return;
-      if (ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-      const el = resolveInputTarget(ev);
-      if (!el || el.tagName.toLowerCase() !== 'input') return;
-      const snap = snapshotElement(el);
-      if (!snap) return;
-      emit({
-        type: 'qa:recorded-event',
-        event: { kind: 'press', target: snap, key: 'Enter', timestamp: Date.now() },
-      });
-      setTimeout(checkRoute, 50);
-    },
-    true,
-  );
+  }
 
-  window.addEventListener('message', ev => {
-    if (ev.source !== window || !ev.data || typeof ev.data !== 'object') return;
-    if (ev.data.__ihyeonQaRouteChange === true) {
-      checkRoute();
-      return;
-    }
-    if (ev.data.__ihyeonQaTap === true) {
-      if (!watchingErrors) return;
-      emit({ type: 'qa:captured-error', error: ev.data.payload });
-    }
-  });
-
-  extApi?.runtime?.onMessage?.addListener?.((msg: any) => {
+  const onMessage = (msg: any) => {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'qa:recorder-start') {
       recording = true;
+      includeRecorderDetails = msg.includeDetails === true;
       lastPath = currentRoutePath();
       emit({ type: 'qa:recorded-event', event: { kind: 'navigate', path: lastPath, timestamp: Date.now() } });
     } else if (msg.type === 'qa:recorder-stop') {
       recording = false;
       pickingAssertion = false;
     } else if (msg.type === 'qa:toggle-picker') {
-      pickingAssertion = Boolean(msg.enabled);
+      pickingAssertion = msg.enabled === true;
+      if (!recording) includeRecorderDetails = msg.includeDetails === true;
     } else if (msg.type === 'qa:errors-start') {
       watchingErrors = true;
+      includeErrorDetails = msg.includeDetails === true;
     } else if (msg.type === 'qa:errors-stop') {
       watchingErrors = false;
+    } else if (msg.type === 'qa:stop-all') {
+      recording = false;
+      pickingAssertion = false;
+      watchingErrors = false;
     }
-  });
+    updateListeners();
+  };
+
+  function updateListeners() {
+    if (recording || pickingAssertion) {
+      if (!recorderListeners) {
+        recorderListeners = new AbortController();
+        attachRecorderListeners(recorderListeners.signal);
+      }
+    } else {
+      recorderListeners?.abort();
+      recorderListeners = null;
+      if (routeTimer !== null) clearTimeout(routeTimer);
+      routeTimer = null;
+    }
+
+    if (watchingErrors) {
+      if (!errorListener) {
+        errorListener = new AbortController();
+        window.addEventListener('message', ev => {
+          if (ev.source !== window || ev.data?.__ihyeonQaTap !== true) return;
+          const payload = ev.data.payload;
+          if (!payload || typeof payload !== 'object') return;
+          if (includeErrorDetails) {
+            emit({ type: 'qa:captured-error', error: payload });
+            return;
+          }
+          function origin(value: unknown) {
+            try {
+              return typeof value === 'string' ? new URL(value).origin : undefined;
+            } catch {
+              return undefined;
+            }
+          }
+          emit({
+            type: 'qa:captured-error',
+            error: {
+              type: payload.type,
+              method: payload.method,
+              statusCode: payload.statusCode,
+              requestUrl: origin(payload.requestUrl),
+              pageUrl: origin(payload.pageUrl),
+            },
+          });
+        }, { signal: errorListener.signal });
+      }
+    } else {
+      errorListener?.abort();
+      errorListener = null;
+    }
+
+    if (!recorderListeners && !errorListener) {
+      extApi?.runtime?.onMessage?.removeListener?.(onMessage);
+      window.removeEventListener('pagehide', stopOnPageHide);
+      delete win.__ihyeonQaRecorderInstalled;
+    }
+  }
+
+  function stopOnPageHide() {
+    onMessage({ type: 'qa:stop-all' });
+  }
+
+  window.addEventListener('pagehide', stopOnPageHide, { once: true });
+  extApi?.runtime?.onMessage?.addListener?.(onMessage);
 })();

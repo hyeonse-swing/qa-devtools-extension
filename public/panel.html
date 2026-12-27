@@ -31,6 +31,15 @@
   </nav>
 
   <main class="qa-main">
+    <p class="qa-notice" id="permission-note">On the inspected tab, click the extension icon in the browser toolbar to grant temporary access. Then start capture here.</p>
+    <div class="qa-notice">
+      <label for="include-details">
+        <input type="checkbox" id="include-details" aria-describedby="capture-privacy-note">
+        <span id="include-details-label">Include page text and input values in captures</span>
+      </label>
+      <p id="capture-privacy-note">Off by default. Turn on only with synthetic data. Turning it off clears captures.</p>
+    </div>
+    <p class="qa-notice" id="capture-unavailable" role="status" hidden></p>
     <section id="view-record" role="tabpanel" aria-labelledby="tab-record" class="qa-view">
       <div class="qa-toolbar">
         <button type="button" class="qa-btn qa-btn--primary" id="btn-record">Start Recording</button>

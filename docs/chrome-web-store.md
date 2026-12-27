@@ -1,4 +1,4 @@
-# Chrome Web Store & Firefox AMO Submission Pack (`v0.1.2`)
+# Chrome Web Store & Firefox AMO Submission Pack (`v0.1.3`)
 
 Ready-to-submit listing copy, policy disclosures, permission justifications, bundled icon specs, Firefox MV3 / AMO notes, and launch verification checklist for **`@ihyeon QA DevTools — Flow Recorder & Error Inspector`**.
 
@@ -11,7 +11,7 @@ Ready-to-submit listing copy, policy disclosures, permission justifications, bun
 | **Extension Name (EN)** | `@ihyeon QA DevTools — Flow Recorder & Error Inspector` |
 | **Extension Name (KO)** | `@ihyeon QA DevTools — 플로우 녹화 & 오류 인스펙터` |
 | **Short Name** | `@ihyeon QA` |
-| **Version** | `0.1.2` (`Manifest V3` — Chromium & Firefox `>= 128.0`) |
+| **Version** | `0.1.3` (`Manifest V3` — Chromium & Firefox `>= 128.0`) |
 | **Primary Category** | `Developer Tools` |
 | **Languages** | `English`, `한국어 (Korean)` |
 | **Official Homepage** | `https://qa.hyeonse.dev` |
@@ -59,7 +59,7 @@ KEY FEATURES
 - Export browser-error-log/v1 JSON and one-click { project, eventId } references for @ihyeon/error-to-test and qa.hyeonse.dev.
 
 3. Privacy-First, Minimal Permissions & Accessible UI
-- Uses only activeTab, scripting, and storage — no <all_urls>, no host_permissions, and no always-on content scripts.
+- Uses only activeTab and scripting — no <all_urls>, no host_permissions, and no always-on content scripts.
 - Runs 100% locally in browser memory; nothing is transmitted to external servers.
 - Bilingual EN / KO interface with light & dark themes verified with axe-core (WCAG 2.0 A/AA, 0 violations).
 
@@ -89,7 +89,7 @@ HOW TO USE
 - @ihyeon/error-to-test 및 qa.hyeonse.dev에서 바로 분석할 수 있는 browser-error-log/v1 JSON과 { project, eventId } 참조를 원클릭으로 복사/다운로드합니다.
 
 3. 최소 권한 · 100% 로컬 처리 · 접근성 검증
-- <all_urls>나 상시 주입 content script 없이 activeTab, scripting, storage 권한만 사용합니다.
+- <all_urls>나 상시 주입 content script 없이 activeTab과 scripting 권한만 사용합니다.
 - 모든 데이터는 브라우저 메모리에만 머무르며 외부 서버로 전송되지 않습니다.
 - 한국어/영어 전환과 라이트/다크 테마를 지원하며 axe-core WCAG 2.0 A/AA 위반 0건을 검증했습니다.
 
@@ -115,13 +115,12 @@ HOW TO USE
 
 ## 5. Per-Permission Justification (`public/manifest.json`)
 
-`public/manifest.json` declares **only three permissions** (`activeTab`, `scripting`, `storage`), **no `host_permissions`**, and **no static `content_scripts`**:
+`public/manifest.json` declares **only two permissions** (`activeTab`, `scripting`), **no `host_permissions`**, and **no static `content_scripts`**:
 
 | Permission | Declared in `manifest.json` | Justification for Chrome Web Store Review |
 | --- | --- | --- |
-| `activeTab` | Yes | Grants temporary, user-initiated access strictly to the currently inspected tab only after the user explicitly clicks **Start Recording** or **Watch Errors** in the DevTools panel. Eliminates any need for `<all_urls>` or broad `host_permissions`. |
+| `activeTab` | Yes | Grants temporary access when the user clicks the extension icon in the browser toolbar on the inspected webpage. Starting a capture in DevTools is a separate explicit action. Eliminates any need for `<all_urls>` or broad `host_permissions`. |
 | `scripting` | Yes | Used exclusively with `chrome.scripting.executeScript` to inject bundled, local-only scripts (`extension/content-recorder.js`, `extension/page-route-tap.js`, and `extension/page-error-tap.js`) on demand into the active inspected tab when recording or error capture is started. Never executes remote code or `eval`. |
-| `storage` | Yes | Reserved for persisting local UI preferences (panel language `EN`/`KO`, light/dark theme, and default suite/project metadata) inside Chrome's local extension storage (`chrome.storage.local`). Never transmits stored values off-device. |
 | `host_permissions` | **None** | Intentionally omitted to follow least-privilege MV3 design. |
 | `content_scripts` | **None** | Intentionally omitted; zero code runs on web pages until the user explicitly starts recording or error watching from DevTools. |
 | **Remote Code** | **None** | 100% of JavaScript, HTML, and CSS is compiled and bundled locally inside the uploaded `.zip` package. |
@@ -132,9 +131,11 @@ HOW TO USE
 
 Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 
-- **Does this extension collect or transmit user data?** **No.** All recorded user interactions and captured page errors remain strictly in local browser memory until the user explicitly copies or downloads the JSON file to their own machine.
+- **How is data processed?** At the user’s request, recorded interactions and captured errors are processed locally in memory. Users can copy or download the JSON. The extension has no server or upload mechanism.
 - **Zero telemetry / analytics / network calls:** The extension makes zero outbound HTTP/WebSocket requests, loads zero third-party analytics SDKs, and has zero backend servers.
 - **Built-in data minimization & redaction:**
+  - Minimal capture keeps route paths, structural locators, error types, origins, and status codes. It excludes queries, fragments, input values, page text, raw error messages, and stacks.
+  - Detailed capture requires explicit opt-in. Turning it off clears captures. Stopping capture or closing the panel removes observation hooks.
   - Inputs with `type="password"`, sensitive `autocomplete` hints (`current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc`, `cc-exp`), or secret-like names/labels (`password`, `token`, `secret`, `cvv`, `card`, `otp`, `pin`, `auth`, `ssn`) are replaced locally with `***REDACTED***`.
   - Captured network error events strip URL query parameters, request bodies, headers, and cookies by default.
 - **Chrome Web Store User Data Policy certifications:**
@@ -160,7 +161,7 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 - **Build output:** `npm run build` automatically produces both `dist/extension/` (Chromium MV3 with `background.service_worker`) and `dist/firefox/` (Firefox MV3 with `background.scripts` + `browser_specific_settings.gecko`).
 - **Gecko metadata:** `id: "qa-devtools@hyeonse.dev"`, `strict_min_version: "128.0"` (required for `scripting.executeScript({ world: "MAIN" })`).
 - **Cross-browser WebExtension API:** All extension scripts resolve `globalThis.browser ?? globalThis.chrome` cleanly so DevTools panels, background messaging, and injected recorders work identically across Chromium and Firefox.
-- **AMO package:** `npm run pack:zip` (or `npm run pack:firefox`) emits `qa-devtools-extension-firefox-v0.1.2.zip` with `manifest.json` and `icons/` at the archive root.
+- **AMO package:** `npm run pack:zip` (or `npm run pack:firefox`) emits `qa-devtools-extension-firefox-v0.1.3.zip` with `manifest.json` and `icons/` at the archive root.
 - **AMO review source code note:** All JavaScript is compiled via `tsc` without minification or bundling (`npm ci && npm run build` reproduces `dist/firefox/` deterministically from `src/` and `public/`).
 - **Local Firefox smoke test:** Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → select `dist/firefox/manifest.json`.
 
@@ -170,21 +171,21 @@ Use these exact disclosures in the Chrome Web Store **Privacy practices** tab:
 
 1. **Automated quality gate**
    - [x] Run `npm run check` (TypeScript strict typecheck, core unit & ring-buffer tests, Chromium & Firefox MV3 manifest/icon checks, dual-browser Chromium + Firefox Shadow DOM/SPA/form Playwright E2E tests, and `axe-core` WCAG 2.0 A/AA 0 violations).
-   - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.2`).
+   - [x] Confirm `package.json`, `package-lock.json`, and `public/manifest.json` share the exact target version (`0.1.3`).
 2. **Icons & store media**
    - [x] Bundled `16×16`, `48×48`, and `128×128` PNG icons in `public/icons/` and declared `icons` + `action.default_icon` in `public/manifest.json`.
    - [x] Capture 3 screenshots at exact `1280 × 800 px` 24-bit RGB PNG (no alpha channel) in `docs/store-screenshots/` (`01-record-flow-en-light.png`, `02-record-flow-ko-dark.png`, `03-errors-inspector-en-light.png`).
 3. **Package & checksum**
-   - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.2.zip` and `qa-devtools-extension-firefox-v0.1.2.zip`.
+   - [x] Run `npm run pack:zip` to produce `qa-devtools-extension-v0.1.3.zip` and `qa-devtools-extension-firefox-v0.1.3.zip`.
    - [x] Verify both archives contain `manifest.json` + `icons/` at the zip root and zero dev/test files.
-   - [x] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.2.zip qa-devtools-extension-firefox-v0.1.2.zip`).
+   - [x] Record SHA-256 (`shasum -a 256 qa-devtools-extension-v0.1.3.zip qa-devtools-extension-firefox-v0.1.3.zip`).
 4. **Manual unpacked browser smoke test**
    - [ ] Chromium: load `dist/extension/` via `chrome://extensions` → **Developer mode** → **Load unpacked**.
    - [ ] Firefox: load `dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
    - [ ] Verify DevTools **`@ihyeon QA`** panel opens cleanly with zero console errors.
    - [ ] Test Shadow DOM click/input/`<select>`/`<textarea>`/checkbox/`Enter` recording, SPA route deduplication, assertion picker, password redaction (`***REDACTED***`), and Errors tab capture.
 5. **Chrome Web Store & Firefox AMO Developer Dashboards**
-   - [ ] Upload `qa-devtools-extension-v0.1.2.zip` in Chrome Web Store **Package** and `qa-devtools-extension-firefox-v0.1.2.zip` in Firefox AMO **Submit a New Add-on**.
+   - [ ] Upload `qa-devtools-extension-v0.1.3.zip` in Chrome Web Store **Package** and `qa-devtools-extension-firefox-v0.1.3.zip` in Firefox AMO **Submit a New Add-on**.
    - [ ] Paste EN & KO titles, short descriptions, and detailed descriptions in **Store listing**, and upload store icon (`public/icons/icon-128.png`) + screenshots.
-   - [ ] Paste Single-Purpose Statement, per-permission justifications (`activeTab`, `scripting`, `storage`), and Zero-Telemetry declarations in **Privacy practices**.
+   - [ ] Paste Single-Purpose Statement, per-permission justifications (`activeTab`, `scripting`), and Zero-Telemetry declarations in **Privacy practices**.
    - [ ] Confirm **Visibility / Distribution** settings and click **Submit for review**.
